@@ -189,6 +189,36 @@ function exportJson(){
   download('catalog.json',JSON.stringify(catalog,null,2),'application/json');
 }
 
+
+const TOKEN_KEY='xiaoshujia-github-token-v1';
+async function publishToGitHub(){
+  let token='';
+  try{token=localStorage.getItem(TOKEN_KEY)||'';}catch(e){}
+  if(!token){
+    token=prompt('第一次發佈需要 GitHub 存取權杖。\n\n建立方式：GitHub → Settings → Developer settings → Fine-grained tokens → 只選 picture-book-shelf repo、Contents 權限設 Read and write。\n\n把權杖貼在這裡（只會存在這台裝置）：');
+    if(!token)return;
+    try{localStorage.setItem(TOKEN_KEY,token.trim());}catch(e){}
+    token=token.trim();
+  }
+  const btn=$('publishBtn');const old=btn.textContent;btn.disabled=true;btn.textContent='發佈中…';
+  try{
+    const api='https://api.github.com/repos/s115520016-stu/picture-book-shelf/contents/catalog-data.js';
+    const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'};
+    const cur=await fetch(api,{headers});
+    if(!cur.ok)throw new Error(cur.status===401||cur.status===403?'權杖無效或權限不足，請確認權杖只授權 picture-book-shelf 且 Contents 為 Read and write。':`讀取失敗（${cur.status}）`);
+    const {sha}=await cur.json();
+    const content=btoa(unescape(encodeURIComponent(`window.INITIAL_CATALOG = ${JSON.stringify(catalog)};\n`)));
+    const res=await fetch(api,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},
+      body:JSON.stringify({message:'Update catalog from seller mode',content,sha})});
+    if(!res.ok)throw new Error(`發佈失敗（${res.status}），修改仍存在這台裝置，可改用匯出檔案手動上傳。`);
+    try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
+    alert('發佈成功！網站約 1-2 分鐘後更新，重新整理頁面即可看到。');
+  }catch(err){
+    if(/權杖/.test(err.message)){try{localStorage.removeItem(TOKEN_KEY);}catch(e){}}
+    alert(err.message||'發佈失敗，修改仍存在這台裝置。');
+  }finally{btn.disabled=false;btn.textContent=old;}
+}
+
 function setSellerMode(on){
   sellerMode=on;
   $('sellerBar').hidden=!on;
@@ -225,6 +255,7 @@ function init(){
   $('sellerClose').addEventListener('click',()=>$('sellerDialog').close());
   $('sellerEnterBtn').addEventListener('click',()=>{$('sellerDialog').close();setSellerMode(true);});
   $('sellerExitBtn').addEventListener('click',()=>setSellerMode(false));
+  $('publishBtn').addEventListener('click',publishToGitHub);
   $('exportBtn').addEventListener('click',exportCatalogJs);
   $('exportJsonBtn').addEventListener('click',exportJson);
   $('resetDraftBtn').addEventListener('click',()=>{
