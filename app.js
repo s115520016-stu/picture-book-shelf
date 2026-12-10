@@ -1,84 +1,240 @@
-const GOODBUY_STORE_URL='https://famistore.famiport.com.tw/famistore/users/6344539/malls/6b13b05ef56952ae6c7c43f7';
-const categories=['生活與成長故事','飲食與食育','情緒與自我成長','親情與人際關係','自然生態與動物','地理文化與知識','兒童新詩','節慶與想像故事'];
+const GOODBUY_STORE_URL='https://famistore.famiport.com.tw/users/6344539';
+const CATEGORIES=['情緒與自我成長','生活與成長故事','自然生態與動物','飲食教育','地理文化與知識','兒童新詩','節慶與想像故事','親情與人際關係'];
 const $=id=>document.getElementById(id);
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=value=>`NT$${Number(value||0).toLocaleString('zh-TW')}`;
-const placeholder='assets/book-placeholder.svg';
-let catalog=[];
+const esc=v=>String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>`NT$${Number(v||0).toLocaleString('zh-TW')}`;
+const PLACEHOLDER='assets/book-placeholder.svg';
 const CART_KEY='xiaoshujia-selection-v1';
-let cart=new Set();
+const DRAFT_KEY='xiaoshujia-seller-draft-v1';
 
-function init(){
-  catalog=Array.isArray(window.INITIAL_CATALOG)?window.INITIAL_CATALOG:[];
-  try{cart=new Set(JSON.parse(localStorage.getItem(CART_KEY)||'[]').map(String));}catch{cart=new Set();}
-  $('categoryFilter').innerHTML=`<option value="">全部分類</option>${categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}`;
-  $('searchInput').addEventListener('input',render);
-  $('categoryFilter').addEventListener('change',render);
-  $('productGrid').addEventListener('click',e=>{
-    const button=e.target.closest('[data-detail]');
-    if(button)openDetail(button.dataset.detail);
-    const add=e.target.closest('[data-add-cart]');
-    if(add){e.preventDefault();toggleCart(add.dataset.addCart);}
-  });
-  $('detailClose').addEventListener('click',()=>$('productDialog').close());
-  $('cartOpen').addEventListener('click',openCart);
-  $('cartClose').addEventListener('click',()=>$('cartDialog').close());
-  document.querySelector('[data-open-cart]').addEventListener('click',openCart);
-  $('cartItems').addEventListener('click',e=>{
-    const remove=e.target.closest('[data-remove-cart]');
-    if(remove)toggleCart(remove.dataset.removeCart);
-  });
-  $('productDetail').addEventListener('click',e=>{
-    const add=e.target.closest('[data-add-cart]');
-    if(add){e.preventDefault();toggleCart(add.dataset.addCart);}
-  });
-  $('cartDialog').addEventListener('click',e=>{if(e.target===$('cartDialog'))$('cartDialog').close();});
-  render();
-  renderCart();
+let catalog=[];
+let cart=new Set();
+let activeCategory='';
+let sellerMode=false;
+
+function loadCatalog(){
+  const base=Array.isArray(window.INITIAL_CATALOG)?window.INITIAL_CATALOG:[];
+  try{
+    const draft=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null');
+    if(Array.isArray(draft)&&draft.length)return draft;
+  }catch(e){}
+  return base.map(b=>({...b}));
+}
+function saveDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(catalog));}catch(e){}}
+function saveCart(){try{localStorage.setItem(CART_KEY,JSON.stringify([...cart]));}catch(e){}}
+
+function dailyFeature(){
+  if(!catalog.length)return null;
+  const now=new Date();
+  const seed=now.getFullYear()*372+(now.getMonth()+1)*31+now.getDate();
+  return catalog[seed%catalog.length];
+}
+function renderFeature(){
+  const b=dailyFeature();if(!b)return;
+  $('heroFeature').innerHTML=`
+    <div class="feature-frame"><img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面"></div>
+    <figcaption>
+      <p class="feature-label">今日精選・每日更換</p>
+      <p class="feature-title">${esc(b.title)}</p>
+      <p class="feature-sub">${esc(b.author||'')}　${esc(b.publisher||'')}　${esc(b.age||'')}</p>
+      <p class="feature-quote">「${esc((b.summary||'').slice(0,42))}${(b.summary||'').length>42?'…':''}」</p>
+      <button class="feature-link" type="button" data-detail="${esc(b.id)}">看看這本書</button>
+    </figcaption>`;
 }
 
-function filteredCatalog(){
-  const query=$('searchInput').value.trim().toLocaleLowerCase();
-  const category=$('categoryFilter').value;
-  return catalog.filter(p=>`${p.title} ${p.author||''} ${p.id}`.toLocaleLowerCase().includes(query)&&(!category||p.category===category));
+function renderTabs(){
+  const tabs=['',...CATEGORIES];
+  $('categoryTabs').innerHTML=tabs.map(c=>
+    `<button type="button" data-cat="${esc(c)}" class="${c===activeCategory?'active':''}">${c||'全部分類'}</button>`).join('');
+}
+
+function filtered(){
+  const q=$('searchInput').value.trim().toLocaleLowerCase();
+  return catalog.filter(b=>{
+    const hay=`${b.title} ${b.author||''} ${b.publisher||''} ${b.id}`.toLocaleLowerCase();
+    return (!q||hay.includes(q))&&(!activeCategory||b.category===activeCategory);
+  });
+}
+
+function tagRow(b){
+  const tags=[];
+  if(b.age)tags.push(`<span class="tag">${esc(b.age)}</span>`);
+  if(b.condition)tags.push(`<span class="tag condition">書況｜${esc(b.condition)}</span>`);
+  tags.push(`<span class="tag">${esc(b.category)}</span>`);
+  return `<p class="tag-row">${tags.join('')}</p>`;
 }
 
 function render(){
-  const items=filteredCatalog();
+  renderTabs();
+  const items=filtered();
   $('resultCount').textContent=`${items.length} 本繪本`;
+  $('heroCount').textContent=String(catalog.length);
   $('emptyState').hidden=items.length>0;
-  $('productGrid').innerHTML=items.map(p=>`<article class="product-card">
-    <button class="cover-button" data-detail="${esc(p.id)}" type="button" aria-label="查看 ${esc(p.title)} 詳情"><div class="cover-wrap"><img src="${esc(p.image||placeholder)}" alt="${esc(p.title)}封面" loading="lazy"><span class="book-id">NO. ${esc(p.id)}</span></div></button>
-    <div class="product-meta"><span class="category-label">${esc(p.category)}</span><button class="title-button" data-detail="${esc(p.id)}" type="button">${esc(p.title)}</button><p class="author-line">作者｜${esc(p.author||'待確認')}</p><p class="summary-line">${esc(p.summary||'故事摘要待核對')}</p><p class="condition-line">書況｜${esc(p.condition||'待確認')}</p><div class="product-buy"><span class="price">${money(p.price)} <small>參考價</small></span><button class="add-button ${cart.has(String(p.id))?'is-added':''}" data-add-cart="${esc(p.id)}" type="button">${cart.has(String(p.id))?'已加入 ✓':'加入選書清單 +'}</button></div></div>
-  </article>`).join('');
+  $('bookList').innerHTML=items.map(b=>`
+    <article class="book-item">
+      <button class="cover-btn" type="button" data-detail="${esc(b.id)}" aria-label="查看 ${esc(b.title)} 詳情">
+        <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
+      </button>
+      <div>
+        <p class="book-no num">NO. ${esc(b.id)}</p>
+        <button class="book-title" type="button" data-detail="${esc(b.id)}">${esc(b.title)}</button>
+        <p class="book-byline">${esc(b.author||'')}${b.publisher?`　・　${esc(b.publisher)}`:''}</p>
+        <p class="book-summary">${esc(b.summary||'')}</p>
+        ${tagRow(b)}
+        <div class="book-actions">
+          <span class="price num">${money(b.price)}<small>參考價</small></span>
+          <button class="add-btn ${cart.has(String(b.id))?'is-added':''}" type="button" data-add="${esc(b.id)}">${cart.has(String(b.id))?'已加入清單':'加入選書清單'}</button>
+          ${sellerMode?`<button class="edit-btn" type="button" data-edit="${esc(b.id)}">編輯</button>`:''}
+        </div>
+      </div>
+    </article>`).join('');
+  renderFeature();
+  renderCart();
 }
 
-function openDetail(id){
-  const p=catalog.find(item=>String(item.id)===String(id));
-  if(!p)return;
-  const sourceLink=p.summaryUrl?`<a href="${esc(p.summaryUrl)}" target="_blank" rel="noopener noreferrer">${esc(p.summarySource||'書目摘要來源')} ↗</a>`:esc(p.summarySource||'摘要待核對');
-  const goodbuyUrl=p.goodbuyUrl||GOODBUY_STORE_URL;
-  const added=cart.has(String(p.id));
-  $('productDetail').innerHTML=`<div class="detail-layout"><div class="detail-image"><img src="${esc(p.image||placeholder)}" alt="${esc(p.title)}封面"></div><div class="detail-copy"><p class="eyebrow">書目編號 ${esc(p.id)}</p><p class="category-label">${esc(p.category)}</p><h2>${esc(p.title)}</h2><p>作者｜${esc(p.author||'待確認')}</p><section class="bibliography-summary"><h3>書目大綱</h3><p>${esc(p.summary||'故事摘要待核對')}</p><p class="summary-source">摘要依據｜${sourceLink}${p.summaryNeedsReview?'　（初步整理，內容待核對）':''}</p></section><p>書況｜${esc(p.condition||'待確認')}</p>${p.conditionNote?`<p>瑕疵說明｜${esc(p.conditionNote)}</p>`:''}<strong class="detail-price">${money(p.price)} <small>頁面參考價</small></strong><p class="field-note">先將繪本加入本網站選書清單；之後逐本開啟好賣+確認最新價格與庫存。</p><button class="button button-dark" data-add-cart="${esc(p.id)}" type="button">${added?'已加入選書清單 ✓':'加入選書清單 +'}</button></div></div>`;
-  $('productDialog').showModal();
+function openDetail(id,editing=false){
+  const b=catalog.find(x=>String(x.id)===String(id));if(!b)return;
+  const added=cart.has(String(b.id));
+  $('detailBody').innerHTML=`
+    <div class="detail-layout">
+      <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面">
+      <div class="detail-copy">
+        <p class="book-no num">NO. ${esc(b.id)}　${esc(b.category)}</p>
+        <h2>${esc(b.title)}</h2>
+        <p class="book-byline">${esc(b.author||'')}${b.publisher?`　・　${esc(b.publisher)}`:''}</p>
+        ${tagRow(b)}
+        <section class="detail-summary">
+          <h3>共讀導讀</h3>
+          <p>${esc(b.summary||'')}</p>
+          ${b.summaryUrl?`<p class="source-line">書目資料來源｜<a href="${esc(b.summaryUrl)}" target="_blank" rel="noopener noreferrer">${esc(b.summarySource||'出版社書目頁')} ↗</a></p>`:''}
+        </section>
+        <p class="detail-price num">${money(b.price)} <small style="color:var(--muted);font-size:13px">頁面參考價，庫存以好賣+為準</small></p>
+        <div class="detail-actions">
+          <button class="add-btn ${added?'is-added':''}" type="button" data-add="${esc(b.id)}">${added?'已加入清單':'加入選書清單'}</button>
+          <a class="goodbuy-link" href="${esc(b.goodbuyUrl||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">開啟此書好賣+商品 ↗</a>
+          ${sellerMode&&!editing?`<button class="edit-btn" type="button" data-edit="${esc(b.id)}">編輯這本</button>`:''}
+        </div>
+        ${sellerMode&&editing?editFormHtml(b):''}
+      </div>
+    </div>`;
+  const dlg=$('detailDialog');
+  if(!dlg.open)dlg.showModal();
+  if(editing)bindEditForm(b);
+}
+
+function editFormHtml(b){
+  const catOptions=CATEGORIES.map(c=>`<option value="${esc(c)}" ${c===b.category?'selected':''}>${esc(c)}</option>`).join('');
+  return `
+  <form class="edit-form" id="editForm">
+    <label>書名<input name="title" value="${esc(b.title)}"></label>
+    <label>分類<select name="category">${catOptions}</select></label>
+    <label>作者／創作者<input name="author" value="${esc(b.author||'')}"></label>
+    <label>出版社<input name="publisher" value="${esc(b.publisher||'')}"></label>
+    <label>適讀年齡<input name="age" value="${esc(b.age||'')}" placeholder="如 3-6歲親子共讀"></label>
+    <label>書況<input name="condition" value="${esc(b.condition||'')}"></label>
+    <label>價格（NT$）<input name="price" type="number" min="0" value="${esc(b.price||150)}"></label>
+    <label>好賣+商品連結<input name="goodbuyUrl" value="${esc(b.goodbuyUrl||'')}"></label>
+    <label class="wide">書籍介紹／共讀導讀<textarea name="summary">${esc(b.summary||'')}</textarea></label>
+    <div class="edit-actions">
+      <button class="primary-btn" type="submit" style="margin:0">儲存修改</button>
+      <span class="saved-note" id="savedNote"></span>
+    </div>
+  </form>`;
+}
+
+function bindEditForm(b){
+  $('editForm').addEventListener('submit',e=>{
+    e.preventDefault();
+    const fd=new FormData(e.target);
+    for(const k of ['title','category','author','publisher','age','condition','goodbuyUrl','summary'])b[k]=String(fd.get(k)||'').trim();
+    b.price=Number(fd.get('price')||150);
+    saveDraft();
+    render();
+    openDetail(b.id,true);
+    const note=$('savedNote');if(note)note.textContent='已儲存到這台裝置，匯出檔案上傳 GitHub 後正式生效。';
+  });
 }
 
 function toggleCart(id){
   id=String(id);
-  const detailWasOpen=$('productDialog').open;
   cart.has(id)?cart.delete(id):cart.add(id);
-  try{localStorage.setItem(CART_KEY,JSON.stringify([...cart]));}catch{}
-  render();renderCart();
-  if(detailWasOpen)openDetail(id);
+  saveCart();render();
+  if($('detailDialog').open)openDetail(id,sellerMode&&!!$('editForm'));
 }
-
-function openCart(){renderCart();$('cartDialog').showModal();}
 
 function renderCart(){
-  const items=[...cart].map(id=>catalog.find(p=>String(p.id)===id)).filter(Boolean);
+  const items=[...cart].map(id=>catalog.find(b=>String(b.id)===id)).filter(Boolean);
   $('cartCount').textContent=String(items.length);
   $('cartEmpty').hidden=items.length>0;
-  $('cartItems').innerHTML=items.map(p=>`<article class="cart-item"><img src="${esc(p.image||placeholder)}" alt=""><div class="cart-item-copy"><strong>${esc(p.title)}</strong><span>書目編號 ${esc(p.id)}｜頁面參考價 ${money(p.price)}</span><div class="cart-item-actions"><a class="button button-dark" href="${esc(p.goodbuyUrl||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">${p.goodbuyUrl?'開啟此書好賣+商品 ↗':'前往好賣+賣場找此書 ↗'}</a><button class="text-button" type="button" data-remove-cart="${esc(p.id)}">移除</button></div></div></article>`).join('');
+  $('cartItems').innerHTML=items.map(b=>`
+    <article class="cart-item">
+      <img src="${esc(b.image||PLACEHOLDER)}" alt="">
+      <div><strong>${esc(b.title)}</strong><span class="num">NO. ${esc(b.id)}｜${money(b.price)}｜${esc(b.age||'')}</span></div>
+      <div class="cart-item-actions">
+        <a href="${esc(b.goodbuyUrl||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">開啟此書好賣+商品 ↗</a>
+        <button type="button" data-remove="${esc(b.id)}">移除</button>
+      </div>
+    </article>`).join('');
 }
 
+function download(filename,content,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type}));
+  a.download=filename;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function exportCatalogJs(){
+  download('catalog-data.js',`window.INITIAL_CATALOG = ${JSON.stringify(catalog)};\n`,'text/javascript');
+}
+function exportJson(){
+  download('catalog.json',JSON.stringify(catalog,null,2),'application/json');
+}
+
+function setSellerMode(on){
+  sellerMode=on;
+  $('sellerBar').hidden=!on;
+  $('sellerBtn').textContent=on?'賣家管理中':'賣家登入';
+  render();
+}
+
+function init(){
+  catalog=loadCatalog();
+  try{cart=new Set(JSON.parse(localStorage.getItem(CART_KEY)||'[]').map(String));}catch(e){cart=new Set();}
+  $('searchInput').addEventListener('input',render);
+  $('categoryTabs').addEventListener('click',e=>{
+    const btn=e.target.closest('[data-cat]');if(!btn)return;
+    activeCategory=btn.dataset.cat;render();
+  });
+  document.body.addEventListener('click',e=>{
+    const detail=e.target.closest('[data-detail]');
+    if(detail&&!e.target.closest('[data-add],[data-edit]'))openDetail(detail.dataset.detail);
+    const add=e.target.closest('[data-add]');
+    if(add)toggleCart(add.dataset.add);
+    const edit=e.target.closest('[data-edit]');
+    if(edit)openDetail(edit.dataset.edit,true);
+    const remove=e.target.closest('[data-remove]');
+    if(remove)toggleCart(remove.dataset.remove);
+  });
+  $('detailClose').addEventListener('click',()=>$('detailDialog').close());
+  $('cartOpen').addEventListener('click',()=>{renderCart();$('cartDialog').showModal();});
+  $('cartClose').addEventListener('click',()=>$('cartDialog').close());
+  $('sellerBtn').addEventListener('click',()=>{
+    if(sellerMode){window.scrollTo({top:0,behavior:'smooth'});return;}
+    $('sellerDialog').showModal();
+  });
+  $('sellerClose').addEventListener('click',()=>$('sellerDialog').close());
+  $('sellerEnterBtn').addEventListener('click',()=>{$('sellerDialog').close();setSellerMode(true);});
+  $('sellerExitBtn').addEventListener('click',()=>setSellerMode(false));
+  $('exportBtn').addEventListener('click',exportCatalogJs);
+  $('exportJsonBtn').addEventListener('click',exportJson);
+  $('resetDraftBtn').addEventListener('click',()=>{
+    if(!confirm('確定捨棄這台裝置上的所有編輯，回到網站目前版本？'))return;
+    try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
+    catalog=loadCatalog();render();
+  });
+  for(const id of ['detailDialog','cartDialog','sellerDialog']){
+    $(id).addEventListener('click',e=>{if(e.target===$(id))$(id).close();});
+  }
+  render();
+}
 init();

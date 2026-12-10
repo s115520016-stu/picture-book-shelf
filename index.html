@@ -1,56 +1,117 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f5ef">
-  <meta name="description" content="二手繪本書目展示。查看繪本照片、分類與書況，並前往全家好賣+賣場確認最新價格、庫存與下單方式。">
-  <title>小書架｜二手繪本選書</title>
-  <link rel="stylesheet" href="styles.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#FAF8F5">
+<meta name="description" content="幼兒園老師精選二手繪本：書況透明、附適讀年齡與共讀導讀，前往全家好賣+確認庫存與下單。">
+<title>小書架｜幼兒園老師精選・二手繪本選書</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#top" aria-label="小書架首頁"><span class="brand-mark">冊</span><span><strong>小書架</strong><small>二手繪本選書</small></span></a>
-    <nav class="top-actions" aria-label="主要操作">
-      <a class="button button-quiet" href="https://famistore.famiport.com.tw/famistore/users/6344539/malls/6b13b05ef56952ae6c7c43f7" target="_blank" rel="noopener noreferrer">全家好賣+賣場 ↗</a>
-      <button id="cartOpen" class="button button-dark" type="button">選書清單 <span id="cartCount" class="count">0</span></button>
-    </nav>
-  </header>
+<header class="topbar">
+  <a class="brand" href="#top">讓好書，遇見新主人。</a>
+  <nav class="top-actions" aria-label="主要操作">
+    <a class="text-link" href="#catalog">書目</a>
+    <a class="text-link" href="https://famistore.famiport.com.tw/users/6344539" target="_blank" rel="noopener noreferrer">好賣+賣場</a>
+    <button id="sellerBtn" class="text-link seller-link" type="button">賣家登入</button>
+    <button id="cartOpen" class="cart-btn" type="button">選書清單 <span id="cartCount" class="num">0</span></button>
+  </nav>
+</header>
 
-  <main id="top">
-    <section class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow">二手繪本・選書小舖</p>
-        <h1>讓好書，<br>遇見新主人。</h1>
-        <p class="hero-note">希望能為這些繪本找到喜歡閱讀的新主人，繼續陪伴孩子們度過美好的閱讀時光。</p>
-        <p class="hero-note">歡迎家長帶著孩子一起看看記事本中的繪本，挑選喜歡的故事，讓好書繼續傳遞閱讀的樂趣，也為孩子的生活增添更多想像與驚喜唷！</p>
+<div id="sellerBar" class="seller-bar" hidden>
+  <span>賣家管理模式：點任一本書的「編輯」即可即時修改，變更先存在這台裝置。</span>
+  <span class="seller-bar-actions">
+    <button id="exportBtn" type="button">匯出 catalog-data.js</button>
+    <button id="exportJsonBtn" type="button">匯出 JSON</button>
+    <a href="https://github.com/s115520016-stu/picture-book-shelf/upload/main" target="_blank" rel="noopener noreferrer">上傳到 GitHub 更新網站 ↗</a>
+    <button id="resetDraftBtn" type="button">捨棄本機修改</button>
+    <button id="sellerExitBtn" type="button">離開管理模式</button>
+  </span>
+</div>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">幼兒園老師精選・二手繪本</p>
+      <h1>每一本翻舊的繪本，都藏著一段被認真陪伴過的童年。</h1>
+      <p class="hero-lead">我是現職幼兒園老師。這些書陪過教室裡的孩子，也陪我備課、說故事。整理乾淨之後，希望它們能帶著共讀的記憶，傳承給下一位家長或老師。</p>
+      <p class="handnote">喜歡孩子，也喜愛閱讀；<br>更珍惜和孩子一起閱讀的時光。</p>
+      <div class="hero-meta">
+        <span><strong class="num" id="heroCount">96</strong> 本在架繪本</span>
+        <span>每本 <strong class="num">NT$150</strong></span>
+        <span>書況逐本標示</span>
       </div>
-      <div class="hero-side">
-        <span class="hero-number">01—96</span>
-        <span class="hero-caption">繪本展示<br>點選好賣+確認商品</span>
+    </div>
+    <figure class="hero-feature" id="heroFeature" aria-live="polite"></figure>
+  </section>
+
+  <section class="note-strip">
+    <p>選書方式：先在本頁加入想看的繪本，再從選書清單逐本前往好賣+商品頁確認庫存與下單。本頁清單不會自動帶入好賣+購物車，價格與庫存以好賣+為準。</p>
+  </section>
+
+  <section id="catalog" class="catalog-section" aria-labelledby="catalogTitle">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">THE CATALOG</p>
+        <h2 id="catalogTitle">拍賣書單</h2>
       </div>
-    </section>
+      <p id="resultCount" class="result-count num"></p>
+    </div>
 
-    <div class="prototype-note platform-note"><span class="note-dot"></span>先在本頁加入想看的繪本，再從選書清單逐本前往好賣+商品頁。好賣+的購物車、庫存、價格、付款及配送由平台處理；本頁選書不會自動帶入好賣+購物車。</div>
+    <div class="toolbar">
+      <nav id="categoryTabs" class="category-tabs" aria-label="書籍分類"></nav>
+      <label class="search-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" placeholder="搜尋書名、作者或出版社" aria-label="搜尋書名、作者或出版社">
+      </label>
+    </div>
 
-    <section class="catalog-section" aria-labelledby="catalogTitle">
-      <div class="section-heading"><div><p class="eyebrow">THE CATALOG</p><h2 id="catalogTitle">繪本書目</h2></div><p id="resultCount" class="result-count"></p></div>
-      <div class="filters">
-        <label class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="搜尋書名或作者" aria-label="搜尋書名或作者"></label>
-        <label class="select-wrap"><span class="sr-only">書籍分類</span><select id="categoryFilter" aria-label="書籍分類"></select></label>
-      </div>
-      <div id="productGrid" class="product-grid" aria-live="polite"></div>
-      <div id="emptyState" class="empty-state" hidden>找不到符合條件的書目，請調整搜尋或分類。</div>
-      <div class="catalog-cta"><p>找到喜歡的故事了嗎？加入選書清單，再到好賣+確認商品並下單。</p><button class="button button-dark" type="button" data-open-cart>查看選書清單</button></div>
-    </section>
-  </main>
+    <div id="bookList" class="book-list" aria-live="polite"></div>
+    <div id="emptyState" class="empty-state" hidden>找不到符合條件的書目，請調整搜尋或分類。</div>
+  </section>
 
-  <footer><span>小書架｜二手繪本選書</span><span>商品價格與庫存以全家好賣+賣場資訊為準</span></footer>
+  <section class="about-strip">
+    <h2>關於這些書</h2>
+    <div class="about-cols">
+      <p>每一本都經過檢查與整理，書況逐本標示在書目旁邊。有些書頁邊有歲月的痕跡，那是被讀過的證明；若有明顯瑕疵，我會寫清楚，不讓你收到才發現。</p>
+      <p>適讀年齡是共讀時的參考，不是限制。兩歲的孩子可以看大孩子的書，大孩子也常常回頭重讀小時候的故事。挑書時，先看孩子最近著迷的是什麼。</p>
+    </div>
+  </section>
+</main>
 
-  <dialog id="productDialog" class="product-dialog"><button id="detailClose" class="icon-button dialog-close" type="button" aria-label="關閉商品詳情">×</button><div id="productDetail"></div></dialog>
-  <dialog id="cartDialog" class="cart-dialog"><button id="cartClose" class="icon-button dialog-close" type="button" aria-label="關閉選書清單">×</button><div class="cart-heading"><p class="eyebrow">YOUR BOOK LIST</p><h2>我的選書清單</h2><p>這是本網站的暫存清單。逐本開啟好賣+後，請在平台確認並加入平台購物車。</p></div><div id="cartItems"></div><div id="cartEmpty" class="empty-state">清單目前是空的，先從書目加入喜歡的繪本。</div><p class="cart-handoff-note">選書清單不會同步至好賣+購物車；好賣+商品頁的價格、庫存及結帳資訊才是下單依據。</p></dialog>
+<footer>
+  <span>小書架｜幼兒園老師精選・二手繪本選書</span>
+  <span>商品價格與庫存以全家好賣+賣場資訊為準</span>
+</footer>
 
-  <script src="catalog-data.js" defer></script>
-  <script src="app.js" defer></script>
+<dialog id="detailDialog" class="dialog">
+  <button id="detailClose" class="dialog-close" type="button" aria-label="關閉">×</button>
+  <div id="detailBody"></div>
+</dialog>
+
+<dialog id="cartDialog" class="dialog">
+  <button id="cartClose" class="dialog-close" type="button" aria-label="關閉">×</button>
+  <p class="eyebrow">YOUR BOOK LIST</p>
+  <h2 class="dialog-title">我的選書清單</h2>
+  <p class="dialog-note">這是本網站的暫存清單。逐本開啟好賣+後，請在平台確認庫存並加入平台購物車。</p>
+  <div id="cartItems"></div>
+  <div id="cartEmpty" class="empty-state">清單目前是空的，先從書目加入喜歡的繪本。</div>
+</dialog>
+
+<dialog id="sellerDialog" class="dialog">
+  <button id="sellerClose" class="dialog-close" type="button" aria-label="關閉">×</button>
+  <p class="eyebrow">SELLER</p>
+  <h2 class="dialog-title">賣家管理模式</h2>
+  <p class="dialog-note">進入後可以即時編輯每本書的分類、作者、出版社、適讀年齡、書況與介紹，修改會先存在這台裝置的瀏覽器裡，不會直接改變公開網站。</p>
+  <p class="dialog-note">要正式更新網站時，點上方「匯出 catalog-data.js」下載檔案，再上傳到 GitHub 的 picture-book-shelf repo 覆蓋同名檔案——上傳需要登入你的 GitHub 帳號，這一步就是身份審核，別人無法代你發佈。</p>
+  <button id="sellerEnterBtn" class="primary-btn" type="button">進入管理模式</button>
+</dialog>
+
+<script src="catalog-data.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>
