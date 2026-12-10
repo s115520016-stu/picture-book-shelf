@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5ef">
+  <meta name="description" content="二手繪本書目展示。查看繪本照片、分類與書況，並前往全家好賣+賣場確認最新價格、庫存與下單方式。">
+  <title>小書架｜二手繪本選書</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="小書架首頁"><span class="brand-mark">冊</span><span><strong>小書架</strong><small>二手繪本選書</small></span></a>
+    <nav class="top-actions" aria-label="主要操作">
+      <a class="button button-quiet" href="https://famistore.famiport.com.tw/famistore/users/6344539/malls/6b13b05ef56952ae6c7c43f7" target="_blank" rel="noopener noreferrer">全家好賣+賣場 ↗</a>
+      <button id="cartOpen" class="button button-dark" type="button">選書清單 <span id="cartCount" class="count">0</span></button>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">二手繪本・選書小舖</p>
+        <h1>讓好書，<br>遇見新主人。</h1>
+        <p class="hero-note">希望能為這些繪本找到喜歡閱讀的新主人，繼續陪伴孩子們度過美好的閱讀時光。</p>
+        <p class="hero-note">歡迎家長帶著孩子一起看看記事本中的繪本，挑選喜歡的故事，讓好書繼續傳遞閱讀的樂趣，也為孩子的生活增添更多想像與驚喜唷！</p>
+      </div>
+      <div class="hero-side">
+        <span class="hero-number">01—96</span>
+        <span class="hero-caption">繪本展示<br>點選好賣+確認商品</span>
+      </div>
+    </section>
+
+    <div class="prototype-note platform-note"><span class="note-dot"></span>先在本頁加入想看的繪本，再從選書清單逐本前往好賣+商品頁。好賣+的購物車、庫存、價格、付款及配送由平台處理；本頁選書不會自動帶入好賣+購物車。</div>
+
+    <section class="catalog-section" aria-labelledby="catalogTitle">
+      <div class="section-heading"><div><p class="eyebrow">THE CATALOG</p><h2 id="catalogTitle">繪本書目</h2></div><p id="resultCount" class="result-count"></p></div>
+      <div class="filters">
+        <label class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="搜尋書名或作者" aria-label="搜尋書名或作者"></label>
+        <label class="select-wrap"><span class="sr-only">書籍分類</span><select id="categoryFilter" aria-label="書籍分類"></select></label>
+      </div>
+      <div id="productGrid" class="product-grid" aria-live="polite"></div>
+      <div id="emptyState" class="empty-state" hidden>找不到符合條件的書目，請調整搜尋或分類。</div>
+      <div class="catalog-cta"><p>找到喜歡的故事了嗎？加入選書清單，再到好賣+確認商品並下單。</p><button class="button button-dark" type="button" data-open-cart>查看選書清單</button></div>
+    </section>
+  </main>
+
+  <footer><span>小書架｜二手繪本選書</span><span>商品價格與庫存以全家好賣+賣場資訊為準</span></footer>
+
+  <dialog id="productDialog" class="product-dialog"><button id="detailClose" class="icon-button dialog-close" type="button" aria-label="關閉商品詳情">×</button><div id="productDetail"></div></dialog>
+  <dialog id="cartDialog" class="cart-dialog"><button id="cartClose" class="icon-button dialog-close" type="button" aria-label="關閉選書清單">×</button><div class="cart-heading"><p class="eyebrow">YOUR BOOK LIST</p><h2>我的選書清單</h2><p>這是本網站的暫存清單。逐本開啟好賣+後，請在平台確認並加入平台購物車。</p></div><div id="cartItems"></div><div id="cartEmpty" class="empty-state">清單目前是空的，先從書目加入喜歡的繪本。</div><p class="cart-handoff-note">選書清單不會同步至好賣+購物車；好賣+商品頁的價格、庫存及結帳資訊才是下單依據。</p></dialog>
+
+  <script src="catalog-data.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
