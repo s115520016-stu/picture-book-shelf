@@ -68,7 +68,6 @@ function render(){
   renderTabs();
   const items=filtered();
   $('resultCount').textContent=`${items.length} 本繪本`;
-  $('heroCount').textContent=String(catalog.length);
   $('emptyState').hidden=items.length>0;
   $('bookList').innerHTML=items.map(b=>`
     <article class="book-item">
@@ -198,6 +197,7 @@ function setSellerMode(on){
 }
 
 function init(){
+  if(!new URLSearchParams(location.search).has('seller'))$('sellerBtn').hidden=true;
   catalog=loadCatalog();
   try{cart=new Set(JSON.parse(localStorage.getItem(CART_KEY)||'[]').map(String));}catch(e){cart=new Set();}
   $('searchInput').addEventListener('input',render);
