@@ -157,3 +157,4 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
   .cover-btn img{width:92px}
   .search-box input{width:160px}
 }
+.seller-bar[hidden]{display:none}
