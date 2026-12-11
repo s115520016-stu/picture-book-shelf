@@ -26,8 +26,16 @@ function saveCart(){try{localStorage.setItem(CART_KEY,JSON.stringify([...cart]))
 function dailyFeature(){
   if(!catalog.length)return null;
   const now=new Date();
+  // 2026/12/12–12/25：五本聖誕書輪流登場
+  if(now.getFullYear()===2026&&now.getMonth()===11&&now.getDate()>=12&&now.getDate()<=25){
+    const xmas=['102','64','104','67','99'].map(id=>catalog.find(b=>String(b.id)===id)).filter(Boolean);
+    if(xmas.length)return xmas[(now.getDate()-12)%xmas.length];
+  }
   const seed=now.getFullYear()*372+(now.getMonth()+1)*31+now.getDate();
-  return catalog[seed%catalog.length];
+  let idx=seed%catalog.length;
+  // 有明顯瑕疵的書不擔任首頁精選，往後順延一本
+  for(let n=0;n<catalog.length&&String(catalog[idx].condition||'').includes('明顯瑕疵');n++)idx=(idx+1)%catalog.length;
+  return catalog[idx];
 }
 function renderFeature(){
   const b=dailyFeature();if(!b)return;
