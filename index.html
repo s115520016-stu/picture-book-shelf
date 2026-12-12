@@ -23,8 +23,9 @@
 </header>
 
 <div id="sellerBar" class="seller-bar" hidden>
-  <span>賣家管理模式：點任一本書的「編輯」即可即時修改，變更先存在這台裝置。</span>
+  <span>賣家管理模式：可即時新增書目，或點任一本書的「編輯」修改；變更先存在這台裝置。</span>
   <span class="seller-bar-actions">
+    <button id="addBookBtn" type="button">＋ 新增書目</button>
     <button id="publishBtn" type="button">一鍵發佈到網站</button>
     <button id="exportBtn" type="button">匯出 catalog-data.js</button>
     <button id="exportJsonBtn" type="button">匯出 JSON</button>
@@ -101,7 +102,7 @@
   <button id="sellerClose" class="dialog-close" type="button" aria-label="關閉">×</button>
   <p class="eyebrow">SELLER</p>
   <h2 class="dialog-title">賣家管理模式</h2>
-  <p class="dialog-note">進入後可以即時編輯每本書的分類、作者、出版社、適讀年齡、書況與介紹，修改會先存在這台裝置的瀏覽器裡，不會直接改變公開網站。</p>
+  <p class="dialog-note">進入後可以即時新增書目（可上傳封面），或編輯每本書的分類、作者、出版社、適讀年齡、書況、販售狀態與介紹。修改會先存在這台裝置的瀏覽器裡，按「一鍵發佈到網站」後才正式更新公開網站；新上傳的封面請在關閉頁面前完成發佈。</p>
   <p class="dialog-note">要正式更新網站時，點上方「一鍵發佈到網站」即可。第一次會請你貼上 GitHub 存取權杖（只授權這個 repo 的內容寫入），權杖只存在這台裝置的瀏覽器裡；沒有權杖的人無法發佈，別人改不了公開網站。也可以改用「匯出 catalog-data.js」手動上傳。</p>
   <button id="sellerEnterBtn" class="primary-btn" type="button">進入管理模式</button>
 </dialog>

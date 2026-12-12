@@ -165,3 +165,5 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
 .book-item.is-sold .book-title,.book-item.is-sold .book-summary{color:var(--muted)}
 .tag.sold-tag{color:#fff;background:var(--accent,#C86D51);border-color:transparent}
 .sold-note{font-family:"Noto Serif TC",serif;color:var(--accent,#C86D51);letter-spacing:.08em}
+.edit-form .field-note{font-size:12.5px;color:var(--muted);line-height:1.6}
+.edit-form input[type="file"]{background:transparent;border:1px dashed var(--line)}

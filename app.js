@@ -11,6 +11,7 @@ let catalog=[];
 let cart=new Set();
 let activeCategory='';
 let sellerMode=false;
+let pendingCovers={}; // bookId -> {path, contentBase64, name}，發佈時一併上傳到 GitHub
 
 function loadCatalog(){
   const base=Array.isArray(window.INITIAL_CATALOG)?window.INITIAL_CATALOG:[];
@@ -130,11 +131,37 @@ function openDetail(id,editing=false){
   if(editing)bindEditForm(b);
 }
 
-function editFormHtml(b){
+function nextBookId(){
+  const max=catalog.reduce((m,b)=>Math.max(m,Number(b.id)||0),0);
+  return String(max+1);
+}
+function coverPathFor(id){
+  return `assets/books/B${String(id).padStart(4,'0')}.jpg`;
+}
+function openNewBook(){
+  const b={id:nextBookId(),title:'',category:activeCategory||CATEGORIES[0],author:'',publisher:'',age:'',condition:'良好',price:150,image:'',goodbuyUrl:'',summary:''};
+  $('detailBody').innerHTML=`
+    <div class="detail-layout">
+      <img id="coverPreview" src="${PLACEHOLDER}" alt="新書封面預覽">
+      <div class="detail-copy">
+        <p class="book-no num">新增書目</p>
+        <h2>加入一本新書</h2>
+        <p class="book-byline">填好資料後按「加入書目」，會立刻出現在書單裡；再按上方「一鍵發佈到網站」正式更新公開網站。</p>
+        ${editFormHtml(b,true)}
+      </div>
+    </div>`;
+  const dlg=$('detailDialog');
+  if(!dlg.open)dlg.showModal();
+  bindEditForm(b,true);
+  const titleInput=document.querySelector('#editForm [name="title"]');
+  if(titleInput)titleInput.focus();
+}
+function editFormHtml(b,isNew=false){
   const catOptions=CATEGORIES.map(c=>`<option value="${esc(c)}" ${c===b.category?'selected':''}>${esc(c)}</option>`).join('');
   return `
   <form class="edit-form" id="editForm">
-    <label>書名<input name="title" value="${esc(b.title)}"></label>
+    <label>編號<input name="id" value="${esc(b.id)}" inputmode="numeric" required></label>
+    <label>書名<input name="title" value="${esc(b.title)}" required placeholder="請輸入書名"></label>
     <label>分類<select name="category">${catOptions}</select></label>
     <label>作者／創作者<input name="author" value="${esc(b.author||'')}"></label>
     <label>出版社<input name="publisher" value="${esc(b.publisher||'')}"></label>
@@ -142,26 +169,69 @@ function editFormHtml(b){
     <label>書況<input name="condition" value="${esc(b.condition||'')}"></label>
     <label>販售狀態<select name="sold"><option value="" ${b.sold?'':'selected'}>販售中</option><option value="1" ${b.sold?'selected':''}>已售出</option></select></label>
     <label>價格（NT$）<input name="price" type="number" min="0" value="${esc(b.price||150)}"></label>
-    <label>好賣+商品連結<input name="goodbuyUrl" value="${esc(b.goodbuyUrl||'')}"></label>
+    <label>好賣+商品連結<input name="goodbuyUrl" value="${esc(b.goodbuyUrl||'')}" placeholder="貼上這本書的好賣+商品頁連結"></label>
+    <label class="wide">封面圖片路徑／網址<input name="image" value="${esc(b.image||'')}" placeholder="上傳封面後會自動填入，或貼上圖片網址"></label>
+    <label class="wide">上傳封面圖片<input name="coverFile" type="file" accept="image/*"><span class="field-note">選好圖片會即時預覽；按「一鍵發佈到網站」時會一併上傳，請在關閉頁面前完成發佈。</span></label>
     <label class="wide">書籍介紹／共讀導讀<textarea name="summary">${esc(b.summary||'')}</textarea></label>
     <div class="edit-actions">
-      <button class="primary-btn" type="submit" style="margin:0">儲存修改</button>
+      <button class="primary-btn" type="submit" style="margin:0">${isNew?'加入書目':'儲存修改'}</button>
       <span class="saved-note" id="savedNote"></span>
     </div>
   </form>`;
 }
 
-function bindEditForm(b){
-  $('editForm').addEventListener('submit',e=>{
+function bindEditForm(b,isNew=false){
+  const form=$('editForm');
+  const fileInput=form.querySelector('[name="coverFile"]');
+  if(fileInput)fileInput.addEventListener('change',()=>{
+    const file=fileInput.files&&fileInput.files[0];
+    if(!file)return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const dataUrl=String(reader.result||'');
+      const base64=dataUrl.split(',')[1]||'';
+      const id=String(form.querySelector('[name="id"]').value||b.id).trim();
+      const path=coverPathFor(id);
+      pendingCovers[id]={path,contentBase64:base64,name:file.name};
+      form.querySelector('[name="image"]').value=path;
+      const preview=$('coverPreview')||document.querySelector('.detail-layout img');
+      if(preview)preview.src=dataUrl;
+      const note=$('savedNote');if(note)note.textContent='封面已選好，儲存後記得按「一鍵發佈到網站」上傳。';
+    };
+    reader.readAsDataURL(file);
+  });
+  form.addEventListener('submit',e=>{
     e.preventDefault();
     const fd=new FormData(e.target);
-    for(const k of ['title','category','author','publisher','age','condition','goodbuyUrl','summary'])b[k]=String(fd.get(k)||'').trim();
+    const newId=String(fd.get('id')||'').trim();
+    const title=String(fd.get('title')||'').trim();
+    const note=$('savedNote');
+    if(!newId||!title){if(note)note.textContent='編號和書名都要填。';return;}
+    if(catalog.some(x=>String(x.id)===newId&&x!==b)){if(note)note.textContent=`編號 ${newId} 已被其他書使用，請換一個編號。`;return;}
+    const oldId=String(b.id);
+    b.id=newId;
+    for(const k of ['title','category','author','publisher','age','condition','goodbuyUrl','summary','image'])b[k]=String(fd.get(k)||'').trim();
     b.price=Number(fd.get('price')||150);
     if(fd.get('sold'))b.sold=true;else delete b.sold;
+    if(pendingCovers[oldId]&&oldId!==newId){
+      pendingCovers[newId]={...pendingCovers[oldId],path:coverPathFor(newId)};
+      delete pendingCovers[oldId];
+      if(b.image===coverPathFor(oldId))b.image=coverPathFor(newId);
+    }
+    if(cart.has(oldId)&&oldId!==newId){cart.delete(oldId);cart.add(newId);saveCart();}
+    if(isNew){
+      // 插在同分類最後一本之後，書單維持分組順序
+      let insertAt=catalog.length;
+      for(let i=catalog.length-1;i>=0;i--){if(catalog[i].category===b.category){insertAt=i+1;break;}}
+      catalog.splice(insertAt,0,b);
+    }
     saveDraft();
+    activeCategory='';
+    const q=$('searchInput');if(q)q.value='';
     render();
     openDetail(b.id,true);
-    const note=$('savedNote');if(note)note.textContent='已儲存到這台裝置，匯出檔案上傳 GitHub 後正式生效。';
+    const saved=$('savedNote');
+    if(saved)saved.textContent=isNew?'已加入書目（存在這台裝置），按上方「一鍵發佈到網站」正式更新。':'已儲存到這台裝置，按上方「一鍵發佈到網站」正式更新。';
   });
 }
 
@@ -212,16 +282,26 @@ async function publishToGitHub(){
     token=token.trim();
   }
   const btn=$('publishBtn');const old=btn.textContent;btn.disabled=true;btn.textContent='發佈中…';
-  try{
-    const api='https://api.github.com/repos/s115520016-stu/picture-book-shelf/contents/catalog-data.js';
-    const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'};
+  const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'};
+  async function putFile(path,contentBase64,message){
+    const api=`https://api.github.com/repos/s115520016-stu/picture-book-shelf/contents/${path}`;
     const cur=await fetch(api,{headers});
-    if(!cur.ok)throw new Error(cur.status===401||cur.status===403?'權杖無效或權限不足，請確認權杖只授權 picture-book-shelf 且 Contents 為 Read and write。':`讀取失敗（${cur.status}）`);
-    const {sha}=await cur.json();
-    const content=btoa(unescape(encodeURIComponent(`window.INITIAL_CATALOG = ${JSON.stringify(catalog)};\n`)));
+    let sha;
+    if(cur.ok){sha=(await cur.json()).sha;}
+    else if(cur.status!==404)throw new Error(cur.status===401||cur.status===403?'權杖無效或權限不足，請確認權杖只授權 picture-book-shelf 且 Contents 為 Read and write。':`讀取 ${path} 失敗（${cur.status}）`);
     const res=await fetch(api,{method:'PUT',headers:{...headers,'Content-Type':'application/json'},
-      body:JSON.stringify({message:'Update catalog from seller mode',content,sha})});
-    if(!res.ok)throw new Error(`發佈失敗（${res.status}），修改仍存在這台裝置，可改用匯出檔案手動上傳。`);
+      body:JSON.stringify({message,content:contentBase64,...(sha?{sha}:{})})});
+    if(!res.ok)throw new Error(`上傳 ${path} 失敗（${res.status}），修改仍存在這台裝置，可改用匯出檔案手動上傳。`);
+  }
+  try{
+    for(const [id,cover] of Object.entries(pendingCovers)){
+      btn.textContent=`上傳封面中…（NO. ${id}）`;
+      await putFile(cover.path,cover.contentBase64,`Add cover for book ${id}`);
+    }
+    btn.textContent='發佈書目中…';
+    const content=btoa(unescape(encodeURIComponent(`window.INITIAL_CATALOG = ${JSON.stringify(catalog)};\n`)));
+    await putFile('catalog-data.js',content,'Update catalog from seller mode');
+    pendingCovers={};
     try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
     alert('發佈成功！網站約 1-2 分鐘後更新，重新整理頁面即可看到。');
   }catch(err){
@@ -266,6 +346,7 @@ function init(){
   $('sellerClose').addEventListener('click',()=>$('sellerDialog').close());
   $('sellerEnterBtn').addEventListener('click',()=>{$('sellerDialog').close();setSellerMode(true);});
   $('sellerExitBtn').addEventListener('click',()=>setSellerMode(false));
+  $('addBookBtn').addEventListener('click',openNewBook);
   $('publishBtn').addEventListener('click',publishToGitHub);
   $('exportBtn').addEventListener('click',exportCatalogJs);
   $('exportJsonBtn').addEventListener('click',exportJson);
