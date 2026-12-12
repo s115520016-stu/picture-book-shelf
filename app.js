@@ -28,13 +28,13 @@ function dailyFeature(){
   const now=new Date();
   // 2026/12/12–12/25：五本聖誕書輪流登場
   if(now.getFullYear()===2026&&now.getMonth()===11&&now.getDate()>=12&&now.getDate()<=25){
-    const xmas=['102','64','104','67','99'].map(id=>catalog.find(b=>String(b.id)===id)).filter(Boolean);
+    const xmas=['102','64','104','67','99'].map(id=>catalog.find(b=>String(b.id)===id)).filter(b=>b&&!b.sold);
     if(xmas.length)return xmas[(now.getDate()-12)%xmas.length];
   }
   const seed=now.getFullYear()*372+(now.getMonth()+1)*31+now.getDate();
   let idx=seed%catalog.length;
   // 有明顯瑕疵的書不擔任首頁精選，往後順延一本
-  for(let n=0;n<catalog.length&&String(catalog[idx].condition||'').includes('明顯瑕疵');n++)idx=(idx+1)%catalog.length;
+  for(let n=0;n<catalog.length&&(catalog[idx].sold||String(catalog[idx].condition||'').includes('明顯瑕疵'));n++)idx=(idx+1)%catalog.length;
   return catalog[idx];
 }
 function renderFeature(){
@@ -67,6 +67,7 @@ function filtered(){
 function tagRow(b){
   const tags=[];
   if(b.age)tags.push(`<span class="tag">${esc(b.age)}</span>`);
+  if(b.sold)tags.push(`<span class="tag sold-tag">已售出</span>`);
   if(b.condition)tags.push(`<span class="tag condition">書況｜${esc(b.condition)}</span>`);
   tags.push(`<span class="tag">${esc(b.category)}</span>`);
   return `<p class="tag-row">${tags.join('')}</p>`;
@@ -78,7 +79,7 @@ function render(){
   $('resultCount').textContent=`${items.length} 本繪本`;
   $('emptyState').hidden=items.length>0;
   $('bookList').innerHTML=items.map(b=>`
-    <article class="book-item">
+    <article class="book-item ${b.sold?'is-sold':''}">
       <button class="cover-btn" type="button" data-detail="${esc(b.id)}" aria-label="查看 ${esc(b.title)} 詳情">
         <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
       </button>
@@ -90,7 +91,7 @@ function render(){
         ${tagRow(b)}
         <div class="book-actions">
           <span class="price num">${money(b.price)}<small>參考價</small></span>
-          <button class="add-btn ${cart.has(String(b.id))?'is-added':''}" type="button" data-add="${esc(b.id)}">${cart.has(String(b.id))?'已加入清單':'加入選書清單'}</button>
+          ${b.sold?'<span class="sold-note">已售出</span>':`<button class="add-btn ${cart.has(String(b.id))?'is-added':''}" type="button" data-add="${esc(b.id)}">${cart.has(String(b.id))?'已加入清單':'加入選書清單'}</button>`}
           ${sellerMode?`<button class="edit-btn" type="button" data-edit="${esc(b.id)}">編輯</button>`:''}
         </div>
       </div>
@@ -117,7 +118,7 @@ function openDetail(id,editing=false){
         </section>
         <p class="detail-price num">${money(b.price)} <small style="color:var(--muted);font-size:13px">頁面參考價，庫存以好賣+為準</small></p>
         <div class="detail-actions">
-          <button class="add-btn ${added?'is-added':''}" type="button" data-add="${esc(b.id)}">${added?'已加入清單':'加入選書清單'}</button>
+          ${b.sold?'<span class="sold-note">已售出，謝謝喜歡這本書</span>':`<button class="add-btn ${added?'is-added':''}" type="button" data-add="${esc(b.id)}">${added?'已加入清單':'加入選書清單'}</button>`}
           <a class="goodbuy-link" href="${esc(b.goodbuyUrl||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">開啟此書好賣+商品 ↗</a>
           ${sellerMode&&!editing?`<button class="edit-btn" type="button" data-edit="${esc(b.id)}">編輯這本</button>`:''}
         </div>
@@ -139,6 +140,7 @@ function editFormHtml(b){
     <label>出版社<input name="publisher" value="${esc(b.publisher||'')}"></label>
     <label>適讀年齡<input name="age" value="${esc(b.age||'')}" placeholder="如 3-6歲親子共讀"></label>
     <label>書況<input name="condition" value="${esc(b.condition||'')}"></label>
+    <label>販售狀態<select name="sold"><option value="" ${b.sold?'':'selected'}>販售中</option><option value="1" ${b.sold?'selected':''}>已售出</option></select></label>
     <label>價格（NT$）<input name="price" type="number" min="0" value="${esc(b.price||150)}"></label>
     <label>好賣+商品連結<input name="goodbuyUrl" value="${esc(b.goodbuyUrl||'')}"></label>
     <label class="wide">書籍介紹／共讀導讀<textarea name="summary">${esc(b.summary||'')}</textarea></label>
@@ -155,6 +157,7 @@ function bindEditForm(b){
     const fd=new FormData(e.target);
     for(const k of ['title','category','author','publisher','age','condition','goodbuyUrl','summary'])b[k]=String(fd.get(k)||'').trim();
     b.price=Number(fd.get('price')||150);
+    if(fd.get('sold'))b.sold=true;else delete b.sold;
     saveDraft();
     render();
     openDetail(b.id,true);
