@@ -305,7 +305,7 @@ async function publishToGitHub(){
     try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
     alert('發佈成功！網站約 1-2 分鐘後更新，重新整理頁面即可看到。');
   }catch(err){
-    if(/權杖/.test(err.message)){try{localStorage.removeItem(TOKEN_KEY);}catch(e){}}
+    if(/權杖|403/.test(err.message)){try{localStorage.removeItem(TOKEN_KEY);}catch(e){}}
     alert(err.message||'發佈失敗，修改仍存在這台裝置。');
   }finally{btn.disabled=false;btn.textContent=old;}
 }
