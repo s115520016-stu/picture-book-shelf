@@ -250,6 +250,9 @@ function renderCart(){
   const items=[...cart].map(id=>catalog.find(b=>String(b.id)===id)).filter(Boolean);
   $('cartCount').textContent=String(items.length);
   $('cartEmpty').hidden=items.length>0;
+  const total=items.reduce((n,b)=>n+(Number(b.price)||0),0);
+  const sum=$('cartSummary');if(sum)sum.innerHTML=items.length?`共 <strong class="num">${items.length}</strong> 本，合計 <strong class="num">NT$${total.toLocaleString()}</strong>`:'';
+  const cb=$('copyListBtn');if(cb)cb.disabled=!items.length;
   $('cartItems').innerHTML=items.map(b=>`
     <article class="cart-item">
       <img src="${esc(b.image||PLACEHOLDER)}" alt="">
@@ -343,6 +346,15 @@ function init(){
   $('detailClose').addEventListener('click',()=>$('detailDialog').close());
   $('cartOpen').addEventListener('click',()=>{renderCart();$('cartDialog').showModal();});
   $('cartClose').addEventListener('click',()=>$('cartDialog').close());
+  $('copyListBtn').addEventListener('click',async()=>{
+    const items=[...cart].map(id=>catalog.find(b=>String(b.id)===id)).filter(Boolean);
+    if(!items.length)return;
+    const total=items.reduce((n,b)=>n+(Number(b.price)||0),0);
+    const text='老師您好，我想買這幾本二手繪本：\n'+items.map((b,i)=>`${i+1}. NO.${b.id}《${b.title}》NT$${b.price}`).join('\n')+`\n共 ${items.length} 本，合計 NT$${total.toLocaleString()}。請幫我確認庫存，謝謝！`;
+    const note=$('copyNote');
+    try{await navigator.clipboard.writeText(text);if(note)note.textContent='清單已複製，貼到 LINE 或訊息傳給老師就可以。';}
+    catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();if(note)note.textContent='清單已複製，貼到 LINE 或訊息傳給老師就可以。';}
+  });
   $('sellerBtn').addEventListener('click',()=>{
     if(sellerMode){window.scrollTo({top:0,behavior:'smooth'});return;}
     $('sellerDialog').showModal();

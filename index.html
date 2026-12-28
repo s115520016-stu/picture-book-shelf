@@ -46,7 +46,7 @@
   </section>
 
   <section class="note-strip">
-    <p>選書方式：先在本頁加入想看的繪本，再從選書清單逐本前往好賣+商品頁確認庫存與下單。本頁清單不會自動帶入好賣+購物車，價格與庫存以好賣+為準。</p>
+    <p>選書方式：先在本頁把喜歡的繪本加入選書清單。結帳有兩條路：一、複製清單傳給老師，確認庫存後匯款面交或寄送；二、逐本前往好賣+商品頁自己線上結帳。本頁清單不會自動帶入好賣+購物車。</p>
   </section>
 
   <section id="catalog" class="catalog-section" aria-labelledby="catalogTitle">
@@ -93,7 +93,10 @@
   <button id="cartClose" class="dialog-close" type="button" aria-label="關閉">×</button>
   <p class="eyebrow">YOUR BOOK LIST</p>
   <h2 class="dialog-title">我的選書清單</h2>
-  <p class="dialog-note">這是本網站的暫存清單。逐本開啟好賣+後，請在平台確認庫存並加入平台購物車。</p>
+  <p class="dialog-note">選好後有兩條路：一、按下方「複製清單，傳給老師」，把清單貼到 LINE 或訊息傳給老師，老師確認庫存後會告訴你匯款與面交／寄送方式；二、逐本開啟好賣+商品，自己線上結帳（清單不會自動帶入好賣+購物車）。</p>
+  <div id="cartSummary" class="cart-summary"></div>
+  <button id="copyListBtn" class="copy-list-btn" type="button">複製清單，傳給老師</button>
+  <p id="copyNote" class="copy-note" role="status"></p>
   <div id="cartItems"></div>
   <div id="cartEmpty" class="empty-state">清單目前是空的，先從書目加入喜歡的繪本。</div>
 </dialog>
