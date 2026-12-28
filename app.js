@@ -33,7 +33,7 @@ function dailyFeature(){
     if(xmas.length)return xmas[(now.getDate()-12)%xmas.length];
   }
   // 2026/12/30–2027/1/4：跨年精選，避免聖誕書在聖誕後重複登場
-  const newYear={'2026-12-30':'9','2026-12-31':'25','2027-1-1':'109','2027-1-2':'101','2027-1-3':'61','2027-1-4':'62'};
+  const newYear={'2026-12-30':'9','2026-12-31':'25','2027-1-1':'109','2027-1-2':'105','2027-1-3':'61','2027-1-4':'62'};
   const nyId=newYear[`${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}`];
   if(nyId){const b=catalog.find(x=>String(x.id)===nyId&&!x.sold);if(b)return b;}
   const seed=now.getFullYear()*372+(now.getMonth()+1)*31+now.getDate();
