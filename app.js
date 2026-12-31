@@ -64,7 +64,7 @@ function renderTabs(){
 function filtered(){
   const q=$('searchInput').value.trim().toLocaleLowerCase();
   return catalog.filter(b=>{
-    const hay=`${b.title} ${b.author||''} ${b.publisher||''} ${b.id}`.toLocaleLowerCase();
+    const hay=`${b.title} ${b.author||''} ${b.publisher||''} ${b.isbn||''} ${b.id}`.toLocaleLowerCase();
     return (!q||hay.includes(q))&&(!activeCategory||b.category===activeCategory);
   });
 }
@@ -119,6 +119,7 @@ function openDetail(id,editing=false){
         <section class="detail-summary">
           <h3>共讀導讀</h3>
           <p>${esc(b.summary||'')}</p>
+          ${b.isbn?`<p class="source-line num">ISBN｜${esc(b.isbn)}</p>`:''}
           ${b.summaryUrl?`<p class="source-line">書目資料來源｜<a href="${esc(b.summaryUrl)}" target="_blank" rel="noopener noreferrer">${esc(b.summarySource||'出版社書目頁')} ↗</a></p>`:''}
         </section>
         <p class="detail-price num">${money(b.price)} <small style="color:var(--muted);font-size:13px">頁面參考價，庫存以好賣+為準</small></p>
@@ -143,7 +144,7 @@ function coverPathFor(id){
   return `assets/books/B${String(id).padStart(4,'0')}.jpg`;
 }
 function openNewBook(){
-  const b={id:nextBookId(),title:'',category:activeCategory||CATEGORIES[0],author:'',publisher:'',age:'',condition:'良好',price:150,image:'',goodbuyUrl:'',summary:''};
+  const b={id:nextBookId(),title:'',category:activeCategory||CATEGORIES[0],author:'',publisher:'',isbn:'',age:'',condition:'良好',price:150,image:'',goodbuyUrl:'',summary:''};
   $('detailBody').innerHTML=`
     <div class="detail-layout">
       <img id="coverPreview" src="${PLACEHOLDER}" alt="新書封面預覽">
@@ -169,6 +170,7 @@ function editFormHtml(b,isNew=false){
     <label>分類<select name="category">${catOptions}</select></label>
     <label>作者／創作者<input name="author" value="${esc(b.author||'')}"></label>
     <label>出版社<input name="publisher" value="${esc(b.publisher||'')}"></label>
+    <label>ISBN<input name="isbn" value="${esc(b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="如 9789863385127"><span class="field-note">可輸入封底條碼的 10 或 13 碼，連字號會自動移除。</span></label>
     <label>適讀年齡<input name="age" value="${esc(b.age||'')}" placeholder="如 3-6歲親子共讀"></label>
     <label>書況<input name="condition" value="${esc(b.condition||'')}"></label>
     <label>販售狀態<select name="sold"><option value="" ${b.sold?'':'selected'}>販售中</option><option value="1" ${b.sold?'selected':''}>已售出</option></select></label>
@@ -215,6 +217,9 @@ function bindEditForm(b,isNew=false){
     const oldId=String(b.id);
     b.id=newId;
     for(const k of ['title','category','author','publisher','age','condition','goodbuyUrl','summary','image'])b[k]=String(fd.get(k)||'').trim();
+    const isbn=String(fd.get('isbn')||'').replace(/[\s-]/g,'').toUpperCase();
+    if(isbn&&!/^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn)){if(note)note.textContent='ISBN 格式不正確，請確認是 10 碼或 978／979 開頭的 13 碼。';return;}
+    if(isbn)b.isbn=isbn;else delete b.isbn;
     b.price=Number(fd.get('price')||150);
     if(fd.get('sold'))b.sold=true;else delete b.sold;
     if(pendingCovers[oldId]&&oldId!==newId){
