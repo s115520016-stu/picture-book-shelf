@@ -26,6 +26,7 @@
   <span>賣家管理模式：可即時新增書目，或點任一本書的「編輯」修改；變更先存在這台裝置。</span>
   <span class="seller-bar-actions">
     <button id="addBookBtn" type="button">＋ 新增書目</button>
+    <button id="quickIsbnBtn" type="button">快速補 ISBN（剩餘書籍）</button>
     <button id="publishBtn" type="button">一鍵發佈到網站</button>
     <button id="exportBtn" type="button">匯出 catalog-data.js</button>
     <button id="exportJsonBtn" type="button">匯出 JSON</button>
@@ -60,6 +61,7 @@
 
     <div class="toolbar">
       <nav id="categoryTabs" class="category-tabs" aria-label="書籍分類"></nav>
+      <button id="availableOnlyBtn" class="available-only-btn" type="button" aria-pressed="false">只看剩餘書籍</button>
       <label class="search-box">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="searchInput" type="search" placeholder="搜尋書名、作者或出版社" aria-label="搜尋書名、作者或出版社">
@@ -110,6 +112,16 @@
   <button id="sellerEnterBtn" class="primary-btn" type="button">進入管理模式</button>
 </dialog>
 
+<dialog id="quickIsbnDialog" class="dialog quick-isbn-dialog">
+  <button id="quickIsbnClose" class="dialog-close" type="button" aria-label="關閉快速補 ISBN">×</button>
+  <p class="eyebrow">SELLER QUICK EDIT</p>
+  <h2 class="dialog-title">快速補 ISBN｜剩餘書籍</h2>
+  <p class="dialog-note">只列出尚未售出的書。逐本按「掃描」，掃完會自動填入；也可以直接輸入。最後按「儲存全部」。</p>
+  <p id="isbnQuickStatus" class="copy-note" role="status"></p>
+  <div id="quickIsbnList" class="quick-isbn-list"></div>
+  <button id="quickIsbnSave" class="copy-list-btn" type="button">儲存全部 ISBN</button>
+</dialog>
+
 <dialog id="isbnScannerDialog" class="dialog isbn-scanner-dialog">
   <button id="isbnScannerClose" class="dialog-close" type="button" aria-label="關閉掃描">×</button>
   <p class="eyebrow">ISBN SCANNER</p>
@@ -119,6 +131,8 @@
   <p id="isbnScanStatus" class="copy-note" role="status">正在開啟相機…</p>
   <button id="isbnScannerCancel" class="copy-list-btn" type="button">取消掃描</button>
 </dialog>
+
+<button id="backToTopBtn" class="back-to-top" type="button" aria-label="回到頁面最上方" hidden>↑<span>回頂部</span></button>
 
 <script src="html5-qrcode.min.js" defer></script>
 <script src="catalog-data.js" defer></script>

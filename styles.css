@@ -178,3 +178,18 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
 .isbn-reader video{width:100%!important;height:auto!important;display:block}
 .scan-isbn-btn{align-self:flex-start;border:1px solid var(--sage);color:var(--sage);padding:7px 12px;border-radius:4px;font-size:14px;background:transparent}
 .scan-isbn-btn:hover{background:var(--surface)}
+
+.available-only-btn{border:1px solid var(--sage);color:var(--sage);padding:7px 14px;border-radius:999px;font-size:14px;background:transparent;margin-bottom:8px}
+.available-only-btn[aria-pressed="true"]{background:var(--sage);color:#F4F1EA}
+.back-to-top{position:fixed;right:18px;bottom:18px;z-index:50;display:flex;flex-direction:column;align-items:center;gap:1px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:9px 12px;border-radius:999px;box-shadow:0 8px 24px rgba(38,36,33,.16);font-size:18px;line-height:1}
+.back-to-top span{font-size:11px;color:var(--muted)}
+.back-to-top[hidden]{display:none}
+.quick-isbn-dialog{max-width:min(760px,94vw)}
+.quick-isbn-list{display:flex;flex-direction:column;margin:16px 0}
+.quick-isbn-row{display:grid;grid-template-columns:52px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.quick-isbn-row img{width:52px;aspect-ratio:3/4;object-fit:cover;background:var(--surface)}
+.quick-isbn-main{min-width:0}
+.quick-isbn-title{font-family:var(--serif);font-weight:600;margin:0 0 8px}
+.quick-isbn-controls{display:flex;flex-wrap:wrap;gap:8px}
+.quick-isbn-controls input{flex:1 1 190px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--line);padding:8px 10px;border-radius:4px;outline:none}
+.quick-isbn-controls input:focus{border-color:var(--sage)}

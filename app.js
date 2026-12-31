@@ -10,6 +10,7 @@ const DRAFT_KEY='xiaoshujia-seller-draft-v1';
 let catalog=[];
 let cart=new Set();
 let activeCategory='';
+let availableOnly=false;
 let sellerMode=false;
 let pendingCovers={}; // bookId -> {path, contentBase64, name}，發佈時一併上傳到 GitHub
 
@@ -65,7 +66,7 @@ function filtered(){
   const q=$('searchInput').value.trim().toLocaleLowerCase();
   return catalog.filter(b=>{
     const hay=`${b.title} ${b.author||''} ${b.publisher||''} ${b.isbn||''} ${b.id}`.toLocaleLowerCase();
-    return (!q||hay.includes(q))&&(!activeCategory||b.category===activeCategory);
+    return (!q||hay.includes(q))&&(!activeCategory||b.category===activeCategory)&&(!availableOnly||!b.sold);
   });
 }
 
@@ -81,7 +82,10 @@ function tagRow(b){
 function render(){
   renderTabs();
   const items=filtered();
-  $('resultCount').textContent=`${items.length} 本繪本`;
+  $('resultCount').textContent=availableOnly?`剩餘 ${items.length} 本繪本`:`${items.length} 本繪本`;
+  const availableCount=catalog.filter(b=>!b.sold).length;
+  $('availableOnlyBtn').textContent=availableOnly?'顯示全部書籍':`只看剩餘書籍（${availableCount}）`;
+  $('availableOnlyBtn').setAttribute('aria-pressed',String(availableOnly));
   $('emptyState').hidden=items.length>0;
   $('bookList').innerHTML=items.map(b=>`
     <article class="book-item ${b.sold?'is-sold':''}">
@@ -213,6 +217,7 @@ async function openIsbnScanner(target){
       await stopIsbnScanner();
       dlg.close();
       const note=$('savedNote');if(note)note.textContent=`ISBN ${isbn} 已填入，請確認後儲存修改。`;
+      const quickStatus=$('isbnQuickStatus');if(quickStatus&&$('quickIsbnDialog').open)quickStatus.textContent=`ISBN ${isbn} 已填入，繼續掃下一本，最後按「儲存全部 ISBN」。`;
     },()=>{});
     status.textContent='請將 ISBN 條碼放在畫面中央。';
   }catch(e){
@@ -358,6 +363,48 @@ async function publishToGitHub(){
   }finally{btn.disabled=false;btn.textContent=old;}
 }
 
+
+function openQuickIsbn(){
+  const books=catalog.filter(b=>!b.sold).sort((a,b)=>(Number(a.id)||0)-(Number(b.id)||0));
+  const filled=books.filter(b=>b.isbn).length;
+  $('isbnQuickStatus').textContent=`剩餘 ${books.length} 本，已填 ISBN ${filled} 本，還差 ${books.length-filled} 本。`;
+  $('quickIsbnList').innerHTML=books.map(b=>`
+    <div class="quick-isbn-row">
+      <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
+      <div class="quick-isbn-main">
+        <p class="quick-isbn-title"><span class="num">NO. ${esc(b.id)}</span>　${esc(b.title)}</p>
+        <div class="quick-isbn-controls">
+          <input data-quick-isbn="${esc(b.id)}" value="${esc(b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="ISBN 978／979…" aria-label="${esc(b.title)} ISBN">
+          <button class="scan-isbn-btn" type="button" data-quick-scan="${esc(b.id)}">掃描</button>
+        </div>
+      </div>
+    </div>`).join('');
+  $('quickIsbnList').querySelectorAll('[data-quick-scan]').forEach(btn=>btn.addEventListener('click',()=>{
+    openIsbnScanner($('quickIsbnList').querySelector(`[data-quick-isbn="${btn.dataset.quickScan}"]`));
+  }));
+  const dlg=$('quickIsbnDialog');if(!dlg.open)dlg.showModal();
+}
+function saveQuickIsbn(){
+  const inputs=[...$('quickIsbnList').querySelectorAll('[data-quick-isbn]')];
+  for(const input of inputs){
+    const isbn=input.value.replace(/[\s-]/g,'').toUpperCase();
+    if(isbn&&!/^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn)){
+      const b=catalog.find(x=>String(x.id)===input.dataset.quickIsbn);
+      $('isbnQuickStatus').textContent=`NO. ${input.dataset.quickIsbn}《${b?b.title:''}》ISBN 格式不正確，請修正後再儲存。`;
+      input.focus();return;
+    }
+    input.value=isbn;
+  }
+  let changed=0;
+  for(const input of inputs){
+    const b=catalog.find(x=>String(x.id)===input.dataset.quickIsbn);if(!b)continue;
+    if(input.value&&b.isbn!==input.value){b.isbn=input.value;changed++;}
+    if(!input.value&&b.isbn){delete b.isbn;changed++;}
+  }
+  saveDraft();render();
+  const books=catalog.filter(b=>!b.sold),filled=books.filter(b=>b.isbn).length;
+  $('isbnQuickStatus').textContent=`已儲存 ${changed} 本變更。剩餘 ${books.length} 本，已填 ISBN ${filled} 本，還差 ${books.length-filled} 本。記得按上方「一鍵發佈到網站」。`;
+}
 function setSellerMode(on){
   sellerMode=on;
   $('sellerBar').hidden=!on;
@@ -370,6 +417,11 @@ function init(){
   catalog=loadCatalog();
   try{cart=new Set(JSON.parse(localStorage.getItem(CART_KEY)||'[]').map(String));}catch(e){cart=new Set();}
   $('searchInput').addEventListener('input',render);
+  $('availableOnlyBtn').addEventListener('click',()=>{availableOnly=!availableOnly;render();});
+  const backToTopBtn=$('backToTopBtn');
+  const syncBackToTop=()=>{backToTopBtn.hidden=window.scrollY<600;};
+  window.addEventListener('scroll',syncBackToTop,{passive:true});syncBackToTop();
+  backToTopBtn.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
   $('categoryTabs').addEventListener('click',e=>{
     const btn=e.target.closest('[data-cat]');if(!btn)return;
     activeCategory=btn.dataset.cat;render();
@@ -408,6 +460,9 @@ function init(){
   $('sellerEnterBtn').addEventListener('click',()=>{$('sellerDialog').close();setSellerMode(true);});
   $('sellerExitBtn').addEventListener('click',()=>setSellerMode(false));
   $('addBookBtn').addEventListener('click',openNewBook);
+  $('quickIsbnBtn').addEventListener('click',openQuickIsbn);
+  $('quickIsbnClose').addEventListener('click',()=>$('quickIsbnDialog').close());
+  $('quickIsbnSave').addEventListener('click',saveQuickIsbn);
   $('publishBtn').addEventListener('click',publishToGitHub);
   $('exportBtn').addEventListener('click',exportCatalogJs);
   $('exportJsonBtn').addEventListener('click',exportJson);
