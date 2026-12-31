@@ -193,16 +193,49 @@ function editFormHtml(b,isNew=false){
 
 let isbnScanner=null;
 let isbnScanTarget=null;
+let isbnScanQueue=[];
+let isbnScanIndex=0;
+let lastScannedIsbn='';
+let lastScannedAt=0;
 async function stopIsbnScanner(){
   if(!isbnScanner)return;
   const scanner=isbnScanner;isbnScanner=null;
   try{await scanner.stop();}catch(e){}
   try{scanner.clear();}catch(e){}
 }
-async function openIsbnScanner(target){
-  isbnScanTarget=target;
+function updateScanCurrent(){
+  const current=$('isbnScanCurrent'),skip=$('isbnScannerSkip');
+  if(isbnScanQueue.length){
+    const item=isbnScanQueue[isbnScanIndex];
+    current.textContent=item?`正在掃 ${isbnScanIndex+1}／${isbnScanQueue.length}：NO. ${item.id}《${item.title}》`:'';
+    skip.hidden=!item;
+  }else{
+    current.textContent='';
+    skip.hidden=true;
+  }
+}
+async function advanceIsbnQueue(message){
+  isbnScanIndex++;
+  if(isbnScanIndex<isbnScanQueue.length){
+    isbnScanTarget=isbnScanQueue[isbnScanIndex].input;
+    updateScanCurrent();
+    $('isbnScanStatus').textContent=message||'請換下一本，將 ISBN 條碼放在畫面中央。';
+    return;
+  }
+  await stopIsbnScanner();
+  $('isbnScannerDialog').close();
+  const quickStatus=$('isbnQuickStatus');
+  if(quickStatus&&$('quickIsbnDialog').open)quickStatus.textContent='連續掃描完成，ISBN 已填入清單。確認後按下方「儲存全部 ISBN」。';
+  isbnScanQueue=[];isbnScanIndex=0;updateScanCurrent();
+}
+async function openIsbnScanner(target,queue=null){
+  isbnScanQueue=Array.isArray(queue)?queue:[];
+  isbnScanIndex=0;
+  isbnScanTarget=isbnScanQueue.length?isbnScanQueue[0].input:target;
+  lastScannedIsbn='';lastScannedAt=0;
   const dlg=$('isbnScannerDialog'),status=$('isbnScanStatus');
   if(!dlg.open)dlg.showModal();
+  updateScanCurrent();
   status.textContent='正在開啟相機…';
   if(typeof Html5Qrcode==='undefined'){status.textContent='掃描工具載入失敗，請重新整理頁面後再試，或手動輸入 ISBN。';return;}
   await stopIsbnScanner();
@@ -212,14 +245,20 @@ async function openIsbnScanner(target){
     await isbnScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:300,height:150},formatsToSupport:formats},async(decodedText)=>{
       const isbn=String(decodedText||'').replace(/[\s-]/g,'');
       if(!/^97[89]\d{10}$/.test(isbn)){status.textContent=`掃到 ${isbn}，這不是 ISBN，請掃標示 ISBN 978／979 的條碼。`;return;}
+      if(isbn===lastScannedIsbn&&Date.now()-lastScannedAt<4000)return;
+      lastScannedIsbn=isbn;lastScannedAt=Date.now();
       if(isbnScanTarget){isbnScanTarget.value=isbn;isbnScanTarget.dispatchEvent(new Event('input',{bubbles:true}));}
+      if(isbnScanQueue.length){
+        await advanceIsbnQueue(`已填入 ISBN ${isbn}。請換下一本。`);
+        return;
+      }
       status.textContent=`已掃到 ISBN ${isbn}`;
       await stopIsbnScanner();
       dlg.close();
       const note=$('savedNote');if(note)note.textContent=`ISBN ${isbn} 已填入，請確認後儲存修改。`;
       const quickStatus=$('isbnQuickStatus');if(quickStatus&&$('quickIsbnDialog').open)quickStatus.textContent=`ISBN ${isbn} 已填入，繼續掃下一本，最後按「儲存全部 ISBN」。`;
     },()=>{});
-    status.textContent='請將 ISBN 條碼放在畫面中央。';
+    status.textContent=isbnScanQueue.length?'請將這本書的 ISBN 條碼放在畫面中央，掃完會自動跳到下一本。':'請將 ISBN 條碼放在畫面中央。';
   }catch(e){
     status.textContent='無法開啟相機。請允許瀏覽器使用相機，或改為手動輸入 ISBN。';
     await stopIsbnScanner();
@@ -380,7 +419,13 @@ function openQuickIsbn(){
       </div>
     </div>`).join('');
   $('quickIsbnList').querySelectorAll('[data-quick-scan]').forEach(btn=>btn.addEventListener('click',()=>{
-    openIsbnScanner($('quickIsbnList').querySelector(`[data-quick-isbn="${btn.dataset.quickScan}"]`));
+    const inputs=[...$('quickIsbnList').querySelectorAll('[data-quick-isbn]')];
+    const start=inputs.findIndex(input=>input.dataset.quickIsbn===btn.dataset.quickScan);
+    const queue=inputs.slice(start).filter((input,i)=>i===0||!input.value.trim()).map(input=>{
+      const book=catalog.find(b=>String(b.id)===input.dataset.quickIsbn);
+      return {input,id:input.dataset.quickIsbn,title:book?book.title:''};
+    });
+    openIsbnScanner(queue[0].input,queue);
   }));
   const dlg=$('quickIsbnDialog');if(!dlg.open)dlg.showModal();
 }
@@ -440,6 +485,7 @@ function init(){
   const closeScanner=async()=>{await stopIsbnScanner();$('isbnScannerDialog').close();};
   $('isbnScannerClose').addEventListener('click',closeScanner);
   $('isbnScannerCancel').addEventListener('click',closeScanner);
+  $('isbnScannerSkip').addEventListener('click',()=>advanceIsbnQueue('已跳過，請掃下一本。'));
   $('isbnScannerDialog').addEventListener('cancel',()=>{stopIsbnScanner();});
   $('cartOpen').addEventListener('click',()=>{renderCart();$('cartDialog').showModal();});
   $('cartClose').addEventListener('click',()=>$('cartDialog').close());
@@ -463,6 +509,14 @@ function init(){
   $('quickIsbnBtn').addEventListener('click',openQuickIsbn);
   $('quickIsbnClose').addEventListener('click',()=>$('quickIsbnDialog').close());
   $('quickIsbnSave').addEventListener('click',saveQuickIsbn);
+  $('quickIsbnContinuous').addEventListener('click',()=>{
+    const queue=[...$('quickIsbnList').querySelectorAll('[data-quick-isbn]')].filter(input=>!input.value.trim()).map(input=>{
+      const book=catalog.find(b=>String(b.id)===input.dataset.quickIsbn);
+      return {input,id:input.dataset.quickIsbn,title:book?book.title:''};
+    });
+    if(!queue.length){$('isbnQuickStatus').textContent='剩餘書籍的 ISBN 都已填入。';return;}
+    openIsbnScanner(queue[0].input,queue);
+  });
   $('publishBtn').addEventListener('click',publishToGitHub);
   $('exportBtn').addEventListener('click',exportCatalogJs);
   $('exportJsonBtn').addEventListener('click',exportJson);

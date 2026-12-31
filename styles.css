@@ -193,3 +193,6 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
 .quick-isbn-controls{display:flex;flex-wrap:wrap;gap:8px}
 .quick-isbn-controls input{flex:1 1 190px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--line);padding:8px 10px;border-radius:4px;outline:none}
 .quick-isbn-controls input:focus{border-color:var(--sage)}
+
+.isbn-scan-current{font-family:var(--serif);font-size:18px;font-weight:600;margin:14px 0 0}
+.isbn-skip-btn{margin-bottom:10px;background:var(--sage)}
