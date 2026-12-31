@@ -170,7 +170,7 @@ function editFormHtml(b,isNew=false){
     <label>分類<select name="category">${catOptions}</select></label>
     <label>作者／創作者<input name="author" value="${esc(b.author||'')}"></label>
     <label>出版社<input name="publisher" value="${esc(b.publisher||'')}"></label>
-    <label>ISBN<input name="isbn" value="${esc(b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="如 9789863385127"><span class="field-note">可輸入封底條碼的 10 或 13 碼，連字號會自動移除。</span></label>
+    <label>ISBN<input name="isbn" value="${esc(b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="如 9789863385127"><span class="field-note">可輸入封底條碼的 10 或 13 碼，連字號會自動移除。</span><button class="scan-isbn-btn" type="button" data-scan-isbn>掃描 ISBN 條碼</button></label>
     <label>適讀年齡<input name="age" value="${esc(b.age||'')}" placeholder="如 3-6歲親子共讀"></label>
     <label>書況<input name="condition" value="${esc(b.condition||'')}"></label>
     <label>販售狀態<select name="sold"><option value="" ${b.sold?'':'selected'}>販售中</option><option value="1" ${b.sold?'selected':''}>已售出</option></select></label>
@@ -186,8 +186,44 @@ function editFormHtml(b,isNew=false){
   </form>`;
 }
 
+
+let isbnScanner=null;
+let isbnScanTarget=null;
+async function stopIsbnScanner(){
+  if(!isbnScanner)return;
+  const scanner=isbnScanner;isbnScanner=null;
+  try{await scanner.stop();}catch(e){}
+  try{scanner.clear();}catch(e){}
+}
+async function openIsbnScanner(target){
+  isbnScanTarget=target;
+  const dlg=$('isbnScannerDialog'),status=$('isbnScanStatus');
+  if(!dlg.open)dlg.showModal();
+  status.textContent='正在開啟相機…';
+  if(typeof Html5Qrcode==='undefined'){status.textContent='掃描工具載入失敗，請重新整理頁面後再試，或手動輸入 ISBN。';return;}
+  await stopIsbnScanner();
+  isbnScanner=new Html5Qrcode('isbnReader');
+  const formats=(typeof Html5QrcodeSupportedFormats!=='undefined')?[Html5QrcodeSupportedFormats.EAN_13]:undefined;
+  try{
+    await isbnScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:300,height:150},formatsToSupport:formats},async(decodedText)=>{
+      const isbn=String(decodedText||'').replace(/[\s-]/g,'');
+      if(!/^97[89]\d{10}$/.test(isbn)){status.textContent=`掃到 ${isbn}，這不是 ISBN，請掃標示 ISBN 978／979 的條碼。`;return;}
+      if(isbnScanTarget){isbnScanTarget.value=isbn;isbnScanTarget.dispatchEvent(new Event('input',{bubbles:true}));}
+      status.textContent=`已掃到 ISBN ${isbn}`;
+      await stopIsbnScanner();
+      dlg.close();
+      const note=$('savedNote');if(note)note.textContent=`ISBN ${isbn} 已填入，請確認後儲存修改。`;
+    },()=>{});
+    status.textContent='請將 ISBN 條碼放在畫面中央。';
+  }catch(e){
+    status.textContent='無法開啟相機。請允許瀏覽器使用相機，或改為手動輸入 ISBN。';
+    await stopIsbnScanner();
+  }
+}
 function bindEditForm(b,isNew=false){
   const form=$('editForm');
+  const scanBtn=form.querySelector('[data-scan-isbn]');
+  if(scanBtn)scanBtn.addEventListener('click',()=>openIsbnScanner(form.querySelector('[name="isbn"]')));
   const fileInput=form.querySelector('[name="coverFile"]');
   if(fileInput)fileInput.addEventListener('change',()=>{
     const file=fileInput.files&&fileInput.files[0];
@@ -349,6 +385,10 @@ function init(){
     if(remove)toggleCart(remove.dataset.remove);
   });
   $('detailClose').addEventListener('click',()=>$('detailDialog').close());
+  const closeScanner=async()=>{await stopIsbnScanner();$('isbnScannerDialog').close();};
+  $('isbnScannerClose').addEventListener('click',closeScanner);
+  $('isbnScannerCancel').addEventListener('click',closeScanner);
+  $('isbnScannerDialog').addEventListener('cancel',()=>{stopIsbnScanner();});
   $('cartOpen').addEventListener('click',()=>{renderCart();$('cartDialog').showModal();});
   $('cartClose').addEventListener('click',()=>$('cartDialog').close());
   $('copyListBtn').addEventListener('click',async()=>{

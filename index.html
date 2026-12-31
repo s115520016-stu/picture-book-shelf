@@ -110,6 +110,17 @@
   <button id="sellerEnterBtn" class="primary-btn" type="button">進入管理模式</button>
 </dialog>
 
+<dialog id="isbnScannerDialog" class="dialog isbn-scanner-dialog">
+  <button id="isbnScannerClose" class="dialog-close" type="button" aria-label="關閉掃描">×</button>
+  <p class="eyebrow">ISBN SCANNER</p>
+  <h2 class="dialog-title">掃描封底 ISBN 條碼</h2>
+  <p class="dialog-note">請允許相機權限，將標示 ISBN 978／979 的條碼放在畫面中央。掃描只在這台裝置進行，不會上傳照片。</p>
+  <div id="isbnReader" class="isbn-reader"></div>
+  <p id="isbnScanStatus" class="copy-note" role="status">正在開啟相機…</p>
+  <button id="isbnScannerCancel" class="copy-list-btn" type="button">取消掃描</button>
+</dialog>
+
+<script src="html5-qrcode.min.js" defer></script>
 <script src="catalog-data.js" defer></script>
 <script src="app.js" defer></script>
 </body>

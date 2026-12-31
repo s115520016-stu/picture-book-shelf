@@ -172,3 +172,9 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
 .copy-list-btn{display:block;width:100%;padding:13px 16px;background:var(--accent,#C86D51);color:#fff;border:0;border-radius:2px;font-size:16px;cursor:pointer}
 .copy-list-btn:disabled{opacity:.45;cursor:default}
 .copy-note{min-height:20px;margin:8px 0 0;color:var(--sage,#5B7065);font-size:14px}
+
+.isbn-scanner-dialog{max-width:min(560px,94vw)}
+.isbn-reader{margin:18px 0 8px;background:#262421;min-height:260px;overflow:hidden}
+.isbn-reader video{width:100%!important;height:auto!important;display:block}
+.scan-isbn-btn{align-self:flex-start;border:1px solid var(--sage);color:var(--sage);padding:7px 12px;border-radius:4px;font-size:14px;background:transparent}
+.scan-isbn-btn:hover{background:var(--surface)}
