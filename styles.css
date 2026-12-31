@@ -199,3 +199,6 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
 
 .isbn-manual{margin:14px 0;padding-top:14px;border-top:1px solid var(--line)}
 .isbn-manual label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+
+.quick-isbn-footer{position:sticky;bottom:-24px;background:var(--bg);padding:12px 0 24px;border-top:1px solid var(--line)}
+.quick-isbn-footer .copy-note{margin:0 0 10px}

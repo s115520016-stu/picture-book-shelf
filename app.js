@@ -6,6 +6,7 @@ const money=v=>`NT$${Number(v||0).toLocaleString('zh-TW')}`;
 const PLACEHOLDER='assets/book-placeholder.svg';
 const CART_KEY='xiaoshujia-selection-v1';
 const DRAFT_KEY='xiaoshujia-seller-draft-v1';
+const QUICK_ISBN_KEY='xiaoshujia-quick-isbn-v1';
 
 let catalog=[];
 let cart=new Set();
@@ -174,7 +175,7 @@ function editFormHtml(b,isNew=false){
     <label>分類<select name="category">${catOptions}</select></label>
     <label>作者／創作者<input name="author" value="${esc(b.author||'')}"></label>
     <label>出版社<input name="publisher" value="${esc(b.publisher||'')}"></label>
-    <label>ISBN<input name="isbn" value="${esc(b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="如 9789863385127"><span class="field-note">可輸入封底條碼的 10 或 13 碼，連字號會自動移除。</span><button class="scan-isbn-btn" type="button" data-scan-isbn>掃描 ISBN 條碼</button></label>
+    <label>ISBN<input name="isbn" value="${esc(quickDraft[b.id]||b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="如 9789863385127"><span class="field-note">可輸入封底條碼的 10 或 13 碼，連字號會自動移除。</span><button class="scan-isbn-btn" type="button" data-scan-isbn>掃描 ISBN 條碼</button></label>
     <label>適讀年齡<input name="age" value="${esc(b.age||'')}" placeholder="如 3-6歲親子共讀"></label>
     <label>書況<input name="condition" value="${esc(b.condition||'')}"></label>
     <label>販售狀態<select name="sold"><option value="" ${b.sold?'':'selected'}>販售中</option><option value="1" ${b.sold?'selected':''}>已售出</option></select></label>
@@ -248,7 +249,7 @@ async function openIsbnScanner(target,queue=null){
       if(!/^97[89]\d{10}$/.test(isbn)){status.textContent=`掃到 ${isbn}，這不是 ISBN，請掃標示 ISBN 978／979 的條碼。`;return;}
       if(isbn===lastScannedIsbn&&Date.now()-lastScannedAt<4000)return;
       lastScannedIsbn=isbn;lastScannedAt=Date.now();
-      if(isbnScanTarget){isbnScanTarget.value=isbn;isbnScanTarget.dispatchEvent(new Event('input',{bubbles:true}));}
+      if(isbnScanTarget){isbnScanTarget.value=isbn;isbnScanTarget.dispatchEvent(new Event('input',{bubbles:true}));if($('quickIsbnDialog').open)autosaveQuickIsbn();}
       if(isbnScanQueue.length){
         await advanceIsbnQueue(`已填入 ISBN ${isbn}。請換下一本。`);
         return;
@@ -273,7 +274,7 @@ async function submitManualIsbn(){
     $('isbnScanStatus').textContent='ISBN 格式不正確，請確認是書上印的 10 碼或 13 碼 ISBN。';
     input.focus();return;
   }
-  if(isbnScanTarget){isbnScanTarget.value=isbn;isbnScanTarget.dispatchEvent(new Event('input',{bubbles:true}));}
+  if(isbnScanTarget){isbnScanTarget.value=isbn;isbnScanTarget.dispatchEvent(new Event('input',{bubbles:true}));if($('quickIsbnDialog').open)autosaveQuickIsbn();}
   input.value='';
   if(isbnScanQueue.length){await advanceIsbnQueue(`已填入 ISBN ${isbn}。請換下一本。`);return;}
   await stopIsbnScanner();
@@ -419,17 +420,31 @@ async function publishToGitHub(){
 }
 
 
+
+function setQuickIsbnStatus(text){
+  const top=$('isbnQuickStatus'),bottom=$('isbnQuickStatusBottom');
+  if(top)top.textContent=text;
+  if(bottom)bottom.textContent=text;
+}
+function autosaveQuickIsbn(){
+  try{
+    const data={};
+    document.querySelectorAll('[data-quick-isbn]').forEach(input=>{if(input.value.trim())data[input.dataset.quickIsbn]=input.value.trim();});
+    localStorage.setItem(QUICK_ISBN_KEY,JSON.stringify(data));
+  }catch(e){}
+}
 function openQuickIsbn(){
   const books=catalog.filter(b=>!b.sold).sort((a,b)=>(Number(a.id)||0)-(Number(b.id)||0));
-  const filled=books.filter(b=>b.isbn).length;
-  $('isbnQuickStatus').textContent=`剩餘 ${books.length} 本，已填 ISBN ${filled} 本，還差 ${books.length-filled} 本。`;
+  let quickDraft={};try{quickDraft=JSON.parse(localStorage.getItem(QUICK_ISBN_KEY)||'{}');}catch(e){}
+  const filled=books.filter(b=>b.isbn||quickDraft[b.id]).length;
+  setQuickIsbnStatus(`剩餘 ${books.length} 本，已填 ISBN ${filled} 本，還差 ${books.length-filled} 本。`);
   $('quickIsbnList').innerHTML=books.map(b=>`
     <div class="quick-isbn-row">
       <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
       <div class="quick-isbn-main">
         <p class="quick-isbn-title"><span class="num">NO. ${esc(b.id)}</span>　${esc(b.title)}</p>
         <div class="quick-isbn-controls">
-          <input data-quick-isbn="${esc(b.id)}" value="${esc(b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="ISBN 978／979…" aria-label="${esc(b.title)} ISBN">
+          <input data-quick-isbn="${esc(b.id)}" value="${esc(quickDraft[b.id]||b.isbn||'')}" inputmode="numeric" autocomplete="off" placeholder="ISBN 978／979…" aria-label="${esc(b.title)} ISBN">
           <button class="scan-isbn-btn" type="button" data-quick-scan="${esc(b.id)}">掃描</button>
         </div>
       </div>
@@ -443,15 +458,17 @@ function openQuickIsbn(){
     });
     openIsbnScanner(queue[0].input,queue);
   }));
+  $('quickIsbnList').querySelectorAll('[data-quick-isbn]').forEach(input=>input.addEventListener('input',autosaveQuickIsbn));
   const dlg=$('quickIsbnDialog');if(!dlg.open)dlg.showModal();
 }
 function saveQuickIsbn(){
+  setQuickIsbnStatus('正在儲存…');
   const inputs=[...$('quickIsbnList').querySelectorAll('[data-quick-isbn]')];
   for(const input of inputs){
     const isbn=input.value.replace(/[\s-]/g,'').toUpperCase();
     if(isbn&&!/^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn)){
       const b=catalog.find(x=>String(x.id)===input.dataset.quickIsbn);
-      $('isbnQuickStatus').textContent=`NO. ${input.dataset.quickIsbn}《${b?b.title:''}》ISBN 格式不正確，請修正後再儲存。`;
+      setQuickIsbnStatus(`NO. ${input.dataset.quickIsbn}《${b?b.title:''}》ISBN 格式不正確，請修正後再儲存。`);
       input.focus();return;
     }
     input.value=isbn;
@@ -462,9 +479,9 @@ function saveQuickIsbn(){
     if(input.value&&b.isbn!==input.value){b.isbn=input.value;changed++;}
     if(!input.value&&b.isbn){delete b.isbn;changed++;}
   }
-  saveDraft();render();
+  saveDraft();try{localStorage.removeItem(QUICK_ISBN_KEY);}catch(e){}render();
   const books=catalog.filter(b=>!b.sold),filled=books.filter(b=>b.isbn).length;
-  $('isbnQuickStatus').textContent=`已儲存 ${changed} 本變更。剩餘 ${books.length} 本，已填 ISBN ${filled} 本，還差 ${books.length-filled} 本。記得按上方「一鍵發佈到網站」。`;
+  setQuickIsbnStatus(`已儲存 ${changed} 本變更。剩餘 ${books.length} 本，已填 ISBN ${filled} 本，還差 ${books.length-filled} 本。記得按上方「一鍵發佈到網站」。`);
 }
 function setSellerMode(on){
   sellerMode=on;
@@ -532,7 +549,7 @@ function init(){
       const book=catalog.find(b=>String(b.id)===input.dataset.quickIsbn);
       return {input,id:input.dataset.quickIsbn,title:book?book.title:''};
     });
-    if(!queue.length){$('isbnQuickStatus').textContent='剩餘書籍的 ISBN 都已填入。';return;}
+    if(!queue.length){setQuickIsbnStatus('剩餘書籍的 ISBN 都已填入。');return;}
     openIsbnScanner(queue[0].input,queue);
   });
   $('publishBtn').addEventListener('click',publishToGitHub);
