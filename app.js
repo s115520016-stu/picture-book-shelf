@@ -237,6 +237,7 @@ async function openIsbnScanner(target,queue=null){
   if(!dlg.open)dlg.showModal();
   updateScanCurrent();
   status.textContent='正在開啟相機…';
+  $('isbnManualInput').value='';
   if(typeof Html5Qrcode==='undefined'){status.textContent='掃描工具載入失敗，請重新整理頁面後再試，或手動輸入 ISBN。';return;}
   await stopIsbnScanner();
   isbnScanner=new Html5Qrcode('isbnReader');
@@ -263,6 +264,21 @@ async function openIsbnScanner(target,queue=null){
     status.textContent='無法開啟相機。請允許瀏覽器使用相機，或改為手動輸入 ISBN。';
     await stopIsbnScanner();
   }
+}
+
+async function submitManualIsbn(){
+  const input=$('isbnManualInput');
+  const isbn=input.value.replace(/[\s-]/g,'').toUpperCase();
+  if(!/^(?:\d{9}[\dX]|97[89]\d{10})$/.test(isbn)){
+    $('isbnScanStatus').textContent='ISBN 格式不正確，請確認是書上印的 10 碼或 13 碼 ISBN。';
+    input.focus();return;
+  }
+  if(isbnScanTarget){isbnScanTarget.value=isbn;isbnScanTarget.dispatchEvent(new Event('input',{bubbles:true}));}
+  input.value='';
+  if(isbnScanQueue.length){await advanceIsbnQueue(`已填入 ISBN ${isbn}。請換下一本。`);return;}
+  await stopIsbnScanner();
+  $('isbnScannerDialog').close();
+  const note=$('savedNote');if(note)note.textContent=`ISBN ${isbn} 已填入，請確認後儲存修改。`;
 }
 function bindEditForm(b,isNew=false){
   const form=$('editForm');
@@ -486,6 +502,8 @@ function init(){
   $('isbnScannerClose').addEventListener('click',closeScanner);
   $('isbnScannerCancel').addEventListener('click',closeScanner);
   $('isbnScannerSkip').addEventListener('click',()=>advanceIsbnQueue('已跳過，請掃下一本。'));
+  $('isbnManualSubmit').addEventListener('click',submitManualIsbn);
+  $('isbnManualInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitManualIsbn();}});
   $('isbnScannerDialog').addEventListener('cancel',()=>{stopIsbnScanner();});
   $('cartOpen').addEventListener('click',()=>{renderCart();$('cartDialog').showModal();});
   $('cartClose').addEventListener('click',()=>$('cartDialog').close());

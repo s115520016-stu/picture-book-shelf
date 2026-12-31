@@ -196,3 +196,6 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
 
 .isbn-scan-current{font-family:var(--serif);font-size:18px;font-weight:600;margin:14px 0 0}
 .isbn-skip-btn{margin-bottom:10px;background:var(--sage)}
+
+.isbn-manual{margin:14px 0;padding-top:14px;border-top:1px solid var(--line)}
+.isbn-manual label{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}

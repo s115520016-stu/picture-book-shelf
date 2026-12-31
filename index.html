@@ -131,6 +131,13 @@
   <p id="isbnScanCurrent" class="isbn-scan-current" role="status"></p>
   <div id="isbnReader" class="isbn-reader"></div>
   <p id="isbnScanStatus" class="copy-note" role="status">正在開啟相機…</p>
+  <div class="isbn-manual">
+    <label for="isbnManualInput">沒有條碼？直接輸入書上印的 ISBN</label>
+    <div class="quick-isbn-controls">
+      <input id="isbnManualInput" inputmode="numeric" autocomplete="off" placeholder="如 9789863385127 或 986338512X">
+      <button id="isbnManualSubmit" class="scan-isbn-btn" type="button">填入並下一本</button>
+    </div>
+  </div>
   <button id="isbnScannerSkip" class="copy-list-btn isbn-skip-btn" type="button" hidden>跳過這本，掃下一本</button>
   <button id="isbnScannerCancel" class="copy-list-btn" type="button">結束掃描</button>
 </dialog>
