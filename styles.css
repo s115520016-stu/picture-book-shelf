@@ -202,3 +202,6 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;pa
 
 .quick-isbn-footer{position:sticky;bottom:-24px;background:var(--bg);padding:12px 0 24px;border-top:1px solid var(--line)}
 .quick-isbn-footer .copy-note{margin:0 0 10px}
+.seller-token-label{display:block;margin:14px 0 0;font-size:14px;color:var(--muted)}
+.seller-token-label input{display:block;width:100%;box-sizing:border-box;margin-top:6px;font-family:inherit;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--line);padding:9px 10px;border-radius:4px;outline:none}
+.seller-token-label input:focus{border-color:var(--sage)}

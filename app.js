@@ -401,15 +401,16 @@ function exportJson(){
 
 
 const TOKEN_KEY='xiaoshujia-github-token-v1';
+let sellerToken='';
+async function verifySellerToken(token){
+  const res=await fetch('https://api.github.com/repos/s115520016-stu/picture-book-shelf',{headers:{Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'}});
+  if(!res.ok)return false;
+  const repo=await res.json();
+  return !!(repo.permissions&&repo.permissions.push);
+}
 async function publishToGitHub(){
-  let token='';
-  try{token=localStorage.getItem(TOKEN_KEY)||'';}catch(e){}
-  if(!token){
-    token=prompt('第一次發佈需要 GitHub 存取權杖。\n\n建立方式：GitHub → Settings → Developer settings → Fine-grained tokens → 只選 picture-book-shelf repo、Contents 權限設 Read and write。\n\n把權杖貼在這裡（只會存在這台裝置）：');
-    if(!token)return;
-    try{localStorage.setItem(TOKEN_KEY,token.trim());}catch(e){}
-    token=token.trim();
-  }
+  const token=sellerToken;
+  if(!token){alert('請先完成賣家身分驗證。');return;}
   const btn=$('publishBtn');const old=btn.textContent;btn.disabled=true;btn.textContent='發佈中…';
   const headers={Authorization:`Bearer ${token}`,Accept:'application/vnd.github+json'};
   async function putFile(path,contentBase64,message){
@@ -434,7 +435,7 @@ async function publishToGitHub(){
     try{localStorage.removeItem(DRAFT_KEY);}catch(e){}
     alert('發佈成功！網站約 1-2 分鐘後更新，重新整理頁面即可看到。');
   }catch(err){
-    if(/權杖|403/.test(err.message)){try{localStorage.removeItem(TOKEN_KEY);}catch(e){}}
+    if(/權杖|403/.test(err.message)){sellerToken='';try{localStorage.removeItem(TOKEN_KEY);}catch(e){}}
     alert(err.message||'發佈失敗，修改仍存在這台裝置。');
   }finally{btn.disabled=false;btn.textContent=old;}
 }
@@ -558,8 +559,20 @@ function init(){
     $('sellerDialog').showModal();
   });
   $('sellerClose').addEventListener('click',()=>$('sellerDialog').close());
-  $('sellerEnterBtn').addEventListener('click',()=>{$('sellerDialog').close();setSellerMode(true);});
-  $('sellerExitBtn').addEventListener('click',()=>setSellerMode(false));
+  $('sellerEnterBtn').addEventListener('click',async()=>{
+    const input=$('sellerTokenInput'),status=$('sellerAuthStatus'),btn=$('sellerEnterBtn');
+    const token=input.value.trim();
+    if(!token){status.textContent='請輸入 GitHub 存取權杖。';input.focus();return;}
+    btn.disabled=true;status.textContent='正在驗證身分…';
+    try{
+      if(!await verifySellerToken(token)){status.textContent='驗證失敗：權杖無效，或沒有這個 repo 的寫入權限。';return;}
+      sellerToken=token;input.value='';status.textContent='';
+      try{localStorage.removeItem(TOKEN_KEY);}catch(e){}
+      $('sellerDialog').close();setSellerMode(true);
+    }catch(e){status.textContent='無法連線 GitHub 驗證，請確認網路後再試。';}
+    finally{btn.disabled=false;}
+  });
+  $('sellerExitBtn').addEventListener('click',()=>{sellerToken='';setSellerMode(false);});
   $('addBookBtn').addEventListener('click',openNewBook);
   $('quickIsbnBtn').addEventListener('click',openQuickIsbn);
   $('quickIsbnClose').addEventListener('click',()=>$('quickIsbnDialog').close());
