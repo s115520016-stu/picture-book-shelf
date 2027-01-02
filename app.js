@@ -3,6 +3,9 @@ const CATEGORIES=['情緒與自我成長','生活與成長故事','自然生態�
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>`NT$${Number(v||0).toLocaleString('zh-TW')}`;
+function safeHttpsUrl(v){try{const u=new URL(String(v||''));return u.protocol==='https:'?u.href:'';}catch(e){return '';}}
+function safeGoodbuyUrl(v){const url=safeHttpsUrl(v);if(!url)return '';try{return new URL(url).hostname==='famistore.famiport.com.tw'?url:'';}catch(e){return '';}}
+function safeImageUrl(v){const value=String(v||'').trim();if(/^assets\/[A-Za-z0-9._/-]+$/.test(value)&&!value.includes('..'))return value;return safeHttpsUrl(value);}
 const PLACEHOLDER='assets/book-placeholder.svg';
 const CART_KEY='xiaoshujia-selection-v1';
 const DRAFT_KEY='xiaoshujia-seller-draft-v1';
@@ -47,7 +50,7 @@ function dailyFeature(){
 function renderFeature(){
   const b=dailyFeature();if(!b)return;
   $('heroFeature').innerHTML=`
-    <div class="feature-frame"><img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面"></div>
+    <div class="feature-frame"><img src="${esc(safeImageUrl(b.image)||PLACEHOLDER)}" alt="${esc(b.title)}封面"></div>
     <figcaption>
       <p class="feature-label">今日精選・每日更換</p>
       <p class="feature-title">${esc(b.title)}</p>
@@ -91,7 +94,7 @@ function render(){
   $('bookList').innerHTML=items.map(b=>`
     <article class="book-item ${b.sold?'is-sold':''}">
       <button class="cover-btn" type="button" data-detail="${esc(b.id)}" aria-label="查看 ${esc(b.title)} 詳情">
-        <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
+        <img src="${esc(safeImageUrl(b.image)||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
       </button>
       <div>
         <p class="book-no num">NO. ${esc(b.id)}</p>
@@ -115,7 +118,7 @@ function openDetail(id,editing=false){
   const added=cart.has(String(b.id));
   $('detailBody').innerHTML=`
     <div class="detail-layout">
-      <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面">
+      <img src="${esc(safeImageUrl(b.image)||PLACEHOLDER)}" alt="${esc(b.title)}封面">
       <div class="detail-copy">
         <p class="book-no num">NO. ${esc(b.id)}　${esc(b.category)}</p>
         <h2>${esc(b.title)}</h2>
@@ -125,12 +128,12 @@ function openDetail(id,editing=false){
           <h3>共讀導讀</h3>
           <p>${esc(b.summary||'')}</p>
           ${b.isbn?`<p class="source-line num">ISBN｜${esc(b.isbn)}</p>`:''}
-          ${b.summaryUrl?`<p class="source-line">書目資料來源｜<a href="${esc(b.summaryUrl)}" target="_blank" rel="noopener noreferrer">${esc(b.summarySource||'出版社書目頁')} ↗</a></p>`:''}
+          ${safeHttpsUrl(b.summaryUrl)?`<p class="source-line">書目資料來源｜<a href="${esc(safeHttpsUrl(b.summaryUrl))}" target="_blank" rel="noopener noreferrer">${esc(b.summarySource||'出版社書目頁')} ↗</a></p>`:''}
         </section>
         <p class="detail-price num">${money(b.price)} <small style="color:var(--muted);font-size:13px">頁面參考價，庫存以好賣+為準</small></p>
         <div class="detail-actions">
           ${b.sold?'<span class="sold-note">已售出，謝謝喜歡這本書</span>':`<button class="add-btn ${added?'is-added':''}" type="button" data-add="${esc(b.id)}">${added?'已加入清單':'加入選書清單'}</button>`}
-          <a class="goodbuy-link" href="${esc(b.goodbuyUrl||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">開啟此書好賣+商品 ↗</a>
+          <a class="goodbuy-link" href="${esc(safeGoodbuyUrl(b.goodbuyUrl)||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">開啟此書好賣+商品 ↗</a>
           ${sellerMode&&!editing?`<button class="edit-btn" type="button" data-edit="${esc(b.id)}">編輯這本</button>`:''}
         </div>
         ${sellerMode&&editing?editFormHtml(b):''}
@@ -145,8 +148,8 @@ function nextBookId(){
   const max=catalog.reduce((m,b)=>Math.max(m,Number(b.id)||0),0);
   return String(max+1);
 }
-function coverPathFor(id){
-  return `assets/books/B${String(id).padStart(4,'0')}.jpg`;
+function coverPathFor(id,ext='jpg'){
+  return `assets/books/B${String(id).padStart(4,'0')}.${ext}`;
 }
 function openNewBook(){
   const b={id:nextBookId(),title:'',category:activeCategory||CATEGORIES[0],author:'',publisher:'',isbn:'',age:'',condition:'良好',price:150,image:'',goodbuyUrl:'',summary:''};
@@ -182,7 +185,7 @@ function editFormHtml(b,isNew=false){
     <label>價格（NT$）<input name="price" type="number" min="0" value="${esc(b.price||150)}"></label>
     <label>好賣+商品連結<input name="goodbuyUrl" value="${esc(b.goodbuyUrl||'')}" placeholder="貼上這本書的好賣+商品頁連結"></label>
     <label class="wide">封面圖片路徑／網址<input name="image" value="${esc(b.image||'')}" placeholder="上傳封面後會自動填入，或貼上圖片網址"></label>
-    <label class="wide">上傳封面圖片<input name="coverFile" type="file" accept="image/*"><span class="field-note">選好圖片會即時預覽；按「一鍵發佈到網站」時會一併上傳，請在關閉頁面前完成發佈。</span></label>
+    <label class="wide">上傳封面圖片<input name="coverFile" type="file" accept="image/jpeg,image/png,image/webp"><span class="field-note">選好圖片會即時預覽；按「一鍵發佈到網站」時會一併上傳，請在關閉頁面前完成發佈。</span></label>
     <label class="wide">書籍介紹／共讀導讀<textarea name="summary">${esc(b.summary||'')}</textarea></label>
     <div class="edit-actions">
       <button class="primary-btn" type="submit" style="margin:0">${isNew?'加入書目':'儲存修改'}</button>
@@ -289,19 +292,31 @@ function bindEditForm(b,isNew=false){
   if(fileInput)fileInput.addEventListener('change',()=>{
     const file=fileInput.files&&fileInput.files[0];
     if(!file)return;
-    const reader=new FileReader();
+    const noteEl=$('savedNote');
+    const allowedTypes={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+    if(!allowedTypes[file.type]){if(noteEl)noteEl.textContent='封面只接受 JPG、PNG 或 WebP 圖片。';fileInput.value='';return;}
+    if(file.size>5*1024*1024){if(noteEl)noteEl.textContent='封面圖片請小於 5MB。';fileInput.value='';return;}
+    file.arrayBuffer().then(buffer=>{
+      const bytes=new Uint8Array(buffer.slice(0,12));
+      const isJpeg=bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+      const isPng=bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47;
+      const isWebp=String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP';
+      const ext=isJpeg?'jpg':isPng?'png':isWebp?'webp':'';
+      if(!ext||allowedTypes[file.type]!==ext){if(noteEl)noteEl.textContent='封面檔案內容與圖片格式不一致，請重新選擇 JPG、PNG 或 WebP。';fileInput.value='';return;}
+      const reader=new FileReader();
     reader.onload=()=>{
       const dataUrl=String(reader.result||'');
       const base64=dataUrl.split(',')[1]||'';
       const id=String(form.querySelector('[name="id"]').value||b.id).trim();
-      const path=coverPathFor(id);
+      const path=coverPathFor(id,ext);
       pendingCovers[id]={path,contentBase64:base64,name:file.name};
       form.querySelector('[name="image"]').value=path;
       const preview=$('coverPreview')||document.querySelector('.detail-layout img');
       if(preview)preview.src=dataUrl;
       const note=$('savedNote');if(note)note.textContent='封面已選好，儲存後記得按「一鍵發佈到網站」上傳。';
     };
-    reader.readAsDataURL(file);
+      reader.readAsDataURL(file);
+    }).catch(()=>{if(noteEl)noteEl.textContent='封面讀取失敗，請重新選擇圖片。';fileInput.value='';});
   });
   form.addEventListener('submit',e=>{
     e.preventDefault();
@@ -311,6 +326,10 @@ function bindEditForm(b,isNew=false){
     const note=$('savedNote');
     if(!newId||!title){if(note)note.textContent='編號和書名都要填。';return;}
     if(catalog.some(x=>String(x.id)===newId&&x!==b)){if(note)note.textContent=`編號 ${newId} 已被其他書使用，請換一個編號。`;return;}
+    const goodbuyUrl=String(fd.get('goodbuyUrl')||'').trim();
+    if(goodbuyUrl&&!safeGoodbuyUrl(goodbuyUrl)){if(note)note.textContent='好賣+商品連結必須是 https://famistore.famiport.com.tw/ 開頭的網址。';return;}
+    const imageUrl=String(fd.get('image')||'').trim();
+    if(imageUrl&&!safeImageUrl(imageUrl)){if(note)note.textContent='封面圖片只能使用本站 assets 路徑或 https:// 圖片網址。';return;}
     const oldId=String(b.id);
     b.id=newId;
     for(const k of ['title','category','author','publisher','age','condition','goodbuyUrl','summary','image'])b[k]=String(fd.get(k)||'').trim();
@@ -320,9 +339,10 @@ function bindEditForm(b,isNew=false){
     b.price=Number(fd.get('price')||150);
     if(fd.get('sold'))b.sold=true;else delete b.sold;
     if(pendingCovers[oldId]&&oldId!==newId){
-      pendingCovers[newId]={...pendingCovers[oldId],path:coverPathFor(newId)};
+      const oldCoverPath=pendingCovers[oldId].path;
+      pendingCovers[newId]={...pendingCovers[oldId],path:oldCoverPath.replace(/B\d+/,`B${String(newId).padStart(4,'0')}`)};
       delete pendingCovers[oldId];
-      if(b.image===coverPathFor(oldId))b.image=coverPathFor(newId);
+      if(b.image===oldCoverPath)b.image=pendingCovers[newId].path;
     }
     if(cart.has(oldId)&&oldId!==newId){cart.delete(oldId);cart.add(newId);saveCart();}
     if(isNew){
@@ -357,10 +377,10 @@ function renderCart(){
   const cb=$('copyListBtn');if(cb)cb.disabled=!items.length;
   $('cartItems').innerHTML=items.map(b=>`
     <article class="cart-item">
-      <img src="${esc(b.image||PLACEHOLDER)}" alt="">
+      <img src="${esc(safeImageUrl(b.image)||PLACEHOLDER)}" alt="">
       <div><strong>${esc(b.title)}</strong><span class="num">NO. ${esc(b.id)}｜${money(b.price)}｜${esc(b.age||'')}</span></div>
       <div class="cart-item-actions">
-        <a href="${esc(b.goodbuyUrl||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">開啟此書好賣+商品 ↗</a>
+        <a href="${esc(safeGoodbuyUrl(b.goodbuyUrl)||GOODBUY_STORE_URL)}" target="_blank" rel="noopener noreferrer">開啟此書好賣+商品 ↗</a>
         <button type="button" data-remove="${esc(b.id)}">移除</button>
       </div>
     </article>`).join('');
@@ -440,7 +460,7 @@ function openQuickIsbn(){
   setQuickIsbnStatus(`剩餘 ${books.length} 本，已填 ISBN ${filled} 本，還差 ${books.length-filled} 本。`);
   $('quickIsbnList').innerHTML=books.map(b=>`
     <div class="quick-isbn-row">
-      <img src="${esc(b.image||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
+      <img src="${esc(safeImageUrl(b.image)||PLACEHOLDER)}" alt="${esc(b.title)}封面" loading="lazy">
       <div class="quick-isbn-main">
         <p class="quick-isbn-title"><span class="num">NO. ${esc(b.id)}</span>　${esc(b.title)}</p>
         <div class="quick-isbn-controls">
